@@ -28,6 +28,12 @@ for source in "${sources[@]}"; do
 done
 [[ -s "$ROOT_DIR/index.md" && -s "$ROOT_DIR/llms.txt" ]] || { printf 'Deploy the Markdown pages first\n' >&2; exit 1; }
 
+if [[ ! -s /etc/nginx/tomilov-edge-stream.conf ]] ||
+   ! grep -Fxq 'include /etc/nginx/tomilov-edge-stream.conf;' /etc/nginx/nginx.conf; then
+  printf 'Configure the production TCP 443 frontend before installing the site template. See docs/ops-runbook.md.\n' >&2
+  exit 1
+fi
+
 install -d -m 0755 "$BACKUP_DIR" /etc/nginx/snippets
 for target in "${targets[@]}"; do
   if [[ -f "$target" ]]; then

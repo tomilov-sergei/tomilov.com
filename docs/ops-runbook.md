@@ -21,6 +21,14 @@ This runbook covers production checks for `tomilov.com` on the Timeweb VPS.
 
 Install the exact production config from a Timeweb root console with `sudo /var/www/tomilov.com/current/tools/install-nginx-hardening.sh`. Run it after a full release deploy. The installer backs up the site configuration and snippets, validates and reloads Nginx, then runs `python3 tools/check-production.py --strict --llm`. It restores the previous configuration if validation, reload, or public checks fail. Locations with their own `add_header` directives include the shared header snippet because nginx does not inherit parent headers into such locations.
 
+### Production HTTPS and WebSocket
+
+The production Nginx main configuration includes `/etc/nginx/tomilov-edge-stream.conf`, tracked as `ops/nginx-edge-stream.conf.example`. Its public TCP 443 listener sends TLS to the site at `127.0.0.1:9443` and existing plaintext WebSocket connections to Xray at `127.0.0.1:9444`. Both loopback listeners accept PROXY protocol from the frontend. The Xray WebSocket inbound is managed by x-ui. Keep its loopback binding and enabled `acceptProxyProtocol` when editing that inbound. HTTP-01 validation continues on port 80.
+
+On November 27, 2026 Nginx failed at startup while resolving the Timeweb S3 upstream. Xray then owned public 443 and could only serve its plaintext WebSocket listener there. The December 1 repair separated the listener ownership and installed the systemd drop-in `/etc/systemd/system/nginx.service.d/20-network-startup.conf`, tracked as `ops/nginx-network-startup.conf.example`. Nginx waits for the network and retries a failed startup. The root-only configuration and x-ui database rollback from before the repair are in `/var/backups/tomilov-https-20261201.*`.
+
+Use the current HTTPS template for hardening installs. A copy of the installer from before the repair can reintroduce a conflicting public HTTPS listener. After a listener or certificate change, check both hostname certificates over HTTPS, the appcast, and the existing WebSocket upgrade to HTTP 101 on port 443.
+
 ## Ubuntu Maintenance
 
 Run routine package maintenance from the Timeweb root console:

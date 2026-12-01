@@ -1,0 +1,17 @@
+# The existing WebSocket listener and public HTTPS share TCP 443.
+stream {
+    map $ssl_preread_protocol $tomilov_443_backend {
+        ""      127.0.0.1:9444;
+        default 127.0.0.1:9443;
+    }
+    server {
+        listen 443;
+        listen [::]:443 ipv6only=on;
+        ssl_preread on;
+        proxy_pass $tomilov_443_backend;
+        proxy_protocol on;
+        proxy_connect_timeout 5s;
+        proxy_timeout 1h;
+        proxy_socket_keepalive on;
+    }
+}
