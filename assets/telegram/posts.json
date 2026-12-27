@@ -7564,6 +7564,18 @@
       "media": [
         {
           "type": "photo",
+          "src": "/assets/telegram/live/2026/06/22/2036-photo-telegram.jpg",
+          "width": 1920,
+          "height": 1080,
+          "size": 350979,
+          "mimeType": "image/jpeg",
+          "duration": null,
+          "name": "telegram.jpg",
+          "sourceMessageId": 2036,
+          "sourceBlockPath": ""
+        },
+        {
+          "type": "photo",
           "src": "/assets/telegram/live/2026/06/22/2037-photo-file_32.jpg",
           "width": 2560,
           "height": 1558,
@@ -7662,7 +7674,21 @@
       "edited": null,
       "text": "Классный хук в первом кадре. Приятный эксплорейшн. Пойду чашки переворачивать \n\nВ целом, государства осваивающие инструменты присущие капитализму (конкуренция за клиента, привлечение, маркетинг) это всё как называется?",
       "entities": [],
-      "media": [],
+      "media": [
+        {
+          "type": "video",
+          "src": "/assets/telegram/live/2026/06/19/2035-video-IMG_1232.MP4",
+          "width": 1280,
+          "height": 720,
+          "size": 54463441,
+          "mimeType": "video/mp4",
+          "duration": 143,
+          "name": "IMG_1232.MP4",
+          "sourceMessageId": 2035,
+          "sourceBlockPath": "",
+          "poster": "/assets/telegram/live/2026/06/19/2035-video-IMG_1232.MP4_thumb.jpg"
+        }
+      ],
       "reactions": [],
       "translations": {
         "en": {
@@ -8101,7 +8127,20 @@
           "href": null
         }
       ],
-      "media": [],
+      "media": [
+        {
+          "type": "photo",
+          "src": "/assets/telegram/live/2026/06/16/2026-photo-telegram.jpg",
+          "width": 1280,
+          "height": 720,
+          "size": 142805,
+          "mimeType": "image/jpeg",
+          "duration": null,
+          "name": "telegram.jpg",
+          "sourceMessageId": 2026,
+          "sourceBlockPath": ""
+        }
+      ],
       "reactions": [],
       "translations": {
         "en": {
@@ -8845,7 +8884,21 @@
           "href": null
         }
       ],
-      "media": [],
+      "media": [
+        {
+          "type": "video",
+          "src": "/assets/telegram/live/2026/05/27/2003-video-Cleo_Abram_What_would_Enzo_Ferrari_think_of_the_Ferrari_Luce_I.mp4",
+          "width": 3840,
+          "height": 2160,
+          "size": 45950122,
+          "mimeType": "video/mp4",
+          "duration": 96,
+          "name": "Cleo_Abram_What_would_Enzo_Ferrari_think_of_the_Ferrari_Luce_I.mp4",
+          "sourceMessageId": 2003,
+          "sourceBlockPath": "",
+          "poster": "/assets/telegram/live/2026/05/27/2003-video-Cleo_Abram_What_would_Enzo_Ferrari_think_of_the_Ferrari_Luce_I.mp4_thumb.jpg"
+        }
+      ],
       "reactions": [],
       "translations": {
         "en": {
@@ -66792,39 +66845,6 @@
       }
     }
   ],
-  "missing": [
-    {
-      "error": "HTTP Error 400: Bad Request",
-      "fileId": "BAACAgIAAx0Cc9uHOQACB9NqFyoAAUomAAGEFMhsL9TOOd09YqoVAAJloAACnTu4SASTJ1dzkddHOwQ",
-      "messageId": 2003,
-      "recordedAt": "2026-05-27T17:29:37.174943Z",
-      "size": 45950122,
-      "type": "video"
-    },
-    {
-      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1007)>",
-      "fileId": "AgACAgIAAx0Cc9uHOQACB-pqMQFooo2D4FXaBU-NogaFeMaBaQACRBprG6NNgEm73VIXSWdHswEAAwIAA3kAAzsE",
-      "messageId": 2026,
-      "recordedAt": "2026-06-16T07:57:00.955227Z",
-      "size": 142805,
-      "type": "photo"
-    },
-    {
-      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1007)>",
-      "fileId": "BAACAgIAAx0Cc9uHOQACB_NqNQ21nIAQOj0vXZlw_3NYjGRvSwAClZgAAkhjqEmuEK4vNJSeajsE",
-      "messageId": 2035,
-      "recordedAt": "2026-06-19T09:38:37.786039Z",
-      "size": 54463441,
-      "type": "video"
-    },
-    {
-      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1007)>",
-      "fileId": "AgACAgIAAx0Cc9uHOQACB_RqOQlnDNUn-B-tIzsilNRSbBcMvAACHRprG6RmyEnNx15ZPz54hwEAAwIAA3cAAzsE",
-      "messageId": 2036,
-      "recordedAt": "2026-06-22T10:09:16.470252Z",
-      "size": 350979,
-      "type": "photo"
-    }
-  ],
+  "missing": [],
   "translationUpdatedAt": "2026-12-27T14:59:01.173Z"
 }
