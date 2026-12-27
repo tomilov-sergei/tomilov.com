@@ -127,18 +127,15 @@ Performance follow-up published and verified on 2026-07-16:
 - the initial eight card images total 1.30 MB, compared with 35.5 MB for seven photo originals alone before preview generation;
 - production contains all 48 photo previews (3.5 MB total), and the first tested preview is 87 KB instead of its 6.98 MB original;
 
-Implementation:
+### Visible card loading
 
-- the initial viewport hydrates at most 16 cards and starts at most 8 card-image requests;
-- viewport overscan is limited to 30% of the current world-space viewport;
-- multi-image stacks load one image initially and fill the remaining layers on hover or keyboard focus;
-- personal photos use generated 960 px canvas previews with an original-file fallback;
-- preview generation runs during full deploys, photo-only refreshes and new photo uploads without modifying the originals.
-- every generated card link carries `data-canvas-card="<chunk>|<content-key>"`; the interaction runtime uses that same attribute for click, drag and touch handling;
-- card bodies live in localized thematic JSON chunks under `assets/canvas/` and are fetched only for nearby placeholders;
-- `tools/check-site.py` verifies that every generated card has the interaction attribute and rejects references to the retired `data-home-node` contract.
-- because JavaScript is cached as `immutable`, the home-page `script.js?v=...` and bootstrap `assetVersion` must change together; the site check rejects a mismatch.
-- initial media activation waits for asynchronous chunk hydration to finish, then assigns `src` to at most eight nearby images without requiring pan or hover.
+- After motion settles, the canvas checks which card bounds intersect the viewport. The default 25% phone view includes small cards. Below 22% zoom no new media is requested.
+- The closest 48 intersecting cards are eligible for detail. Localized JSON chunks supply batches of 16 cards on both home pages. The canvas never fetches the complete Telegram or photo manifest.
+- Each canvas starts at most eight image requests at once. The front image of each stack gets priority. The remaining layers load automatically as slots become available, including on touchscreens.
+- Panning, zooming and resizing discard queued work for the old view. Requests already in flight still count towards the limit. Unrequested and failed images stay hidden.
+- Personal photos use generated 960 px canvas previews and retry once with the original if the preview fails.
+- Keep the home-page script URLs and bootstrap version synchronized. Update the home stylesheet URL when changing canvas CSS. Both assets use immutable caching.
+- Run `node tools/check-home-canvas.mjs` to test loading order, concurrency, mobile cards, view changes and fallback. The static check also verifies card counts and the bootstrap version on both home pages.
 
 ## Historical implementation snapshot
 

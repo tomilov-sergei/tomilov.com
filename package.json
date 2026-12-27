@@ -8,7 +8,7 @@
   },
   "scripts": {
     "generate": "node tools/generate-seo-pages.mjs",
-    "check:site": "python3 tools/check-site.py",
+    "check:site": "python3 tools/check-site.py && node tools/check-home-canvas.mjs",
     "check:secrets": "python3 tools/check-secrets.py",
     "lint:css": "stylelint styles.css assets/css/research.css",
     "check:css": "postcss styles.css --no-map --output /tmp/tomilov-postcss.css && postcss assets/css/research.css --no-map --output /tmp/tomilov-research-postcss.css",

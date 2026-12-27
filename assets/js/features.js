@@ -71,9 +71,9 @@ const homeCanvasView = {
   wheelZoomSensitivity: 0.006,
 };
 const homeCanvasHydration = {
-  cardsPerView: 16,
-  mediaPerView: 8,
-  overscanRatio: 0.3,
+  cardsPerBatch: 16,
+  concurrentImages: 8,
+  maxCards: 48,
   delayMs: 48,
 };
 const homeCanvasCardSelector = "[data-canvas-card]";
@@ -235,97 +235,85 @@ function readHomeCanvasSize(surface) {
 }
 
 function initHomeCanvasVisibility(viewport, surface) {
-  const nodes = [...surface.querySelectorAll(".home-canvas-node")].map((node) => ({
-    node,
-    x: Number.parseFloat(node.style.left) || 0,
-    y: Number.parseFloat(node.style.top) || 0,
-    width: node.offsetWidth || 224,
-    height: node.offsetHeight || 320,
-  }));
-  let latestState = null;
+  const nodes = [...surface.querySelectorAll(homeCanvasCardSelector)];
   let hydrationTimer = 0;
-  let viewKey = "";
-  let hydratedForView = 0;
-  let mediaForView = 0;
+  let revision = 0;
+  let inFlight = 0;
+  let queue = [];
 
-  async function hydrateVisible() {
-    hydrationTimer = 0;
-    if (!surface.isConnected || !latestState || latestState.scale < 0.22) return;
-
-    const { x, y, scale } = latestState;
-    const worldLeft = -x / scale;
-    const worldTop = -y / scale;
-    const worldWidth = viewport.clientWidth / scale;
-    const worldHeight = viewport.clientHeight / scale;
-    const overscan = Math.max(worldWidth, worldHeight) * homeCanvasHydration.overscanRatio;
-    const centerX = worldLeft + worldWidth / 2;
-    const centerY = worldTop + worldHeight / 2;
-    const nextViewKey = [
-      Math.round(centerX / Math.max(400, worldWidth * 0.25)),
-      Math.round(centerY / Math.max(400, worldHeight * 0.25)),
-      Math.round(scale * 10),
-    ].join(":");
-    if (nextViewKey !== viewKey) {
-      viewKey = nextViewKey;
-      hydratedForView = 0;
-      mediaForView = 0;
-    }
-    const remainingBudget = Math.max(0, homeCanvasHydration.cardsPerView - hydratedForView);
-    const nearby = nodes
-      .filter((item) => {
-        if (item.width * scale < 48) return false;
-        return (
-          item.x + item.width / 2 >= worldLeft - overscan
-          && item.x - item.width / 2 <= worldLeft + worldWidth + overscan
-          && item.y + item.height / 2 >= worldTop - overscan
-          && item.y - item.height / 2 <= worldTop + worldHeight + overscan
-        );
-      })
-      .sort((first, second) => (
-        Math.hypot(first.x - centerX, first.y - centerY)
-        - Math.hypot(second.x - centerX, second.y - centerY)
-      ));
-    const visible = nearby
-      .filter((item) => !item.node.classList.contains("is-hydrated"))
-      .slice(0, remainingBudget);
-
-    hydratedForView += visible.length;
-    await Promise.all(visible.map((item) => hydrateHomeCanvasNode(item.node)));
-
-    if (!surface.isConnected) return;
-
-    for (const item of nearby) {
-      if (mediaForView >= homeCanvasHydration.mediaPerView) break;
-      if (!item.node.classList.contains("is-hydrated")) continue;
-      mediaForView += loadHomeCanvasNodeMedia(item.node, 1);
+  function pumpImages() {
+    while (surface.isConnected && queue.length && inFlight < homeCanvasHydration.concurrentImages) {
+      const image = queue.shift();
+      if (!image.dataset.src) continue;
+      inFlight += 1;
+      loadHomeCanvasImage(image, () => {
+        inFlight -= 1;
+        pumpImages();
+      });
     }
   }
 
+  async function hydrateVisible(view) {
+    // Read transformed bounds once, after motion settles. A small card at the
+    // initial phone zoom is still visible, as are cards dragged into the frame.
+    const frame = viewport.getBoundingClientRect();
+    const centerX = (frame.left + frame.right) / 2;
+    const centerY = (frame.top + frame.bottom) / 2;
+    const nearby = [];
+    for (const node of nodes) {
+      const rect = node.getBoundingClientRect();
+      if (rect.right <= frame.left || rect.left >= frame.right
+        || rect.bottom <= frame.top || rect.top >= frame.bottom) continue;
+      const distance = Math.hypot(
+        (rect.left + rect.right) / 2 - centerX,
+        (rect.top + rect.bottom) / 2 - centerY,
+      );
+      nearby.push({ node, distance });
+    }
+    nearby.sort((a, b) => a.distance - b.distance);
+    const cards = nearby.slice(0, homeCanvasHydration.maxCards);
+    const behindCovers = [];
+    for (let i = 0; i < cards.length; i += homeCanvasHydration.cardsPerBatch) {
+      const visible = cards.slice(i, i + homeCanvasHydration.cardsPerBatch);
+      await Promise.all(visible.map((item) => hydrateHomeCanvasNode(item.node)));
+      if (view !== revision || !surface.isConnected) return;
+
+      // The last image is painted on top. Queue covers before deeper layers.
+      for (const { node } of visible) {
+        const [cover, ...rest] = [...node.querySelectorAll("img")].reverse();
+        if (cover?.dataset.src) queue.push(cover);
+        behindCovers.push(...rest.filter((image) => image.dataset.src));
+      }
+      pumpImages();
+    }
+    queue.push(...behindCovers);
+    pumpImages();
+  }
+
   function update(state) {
-    latestState = { ...state };
-    if (hydrationTimer) clearTimeout(hydrationTimer);
+    clearTimeout(hydrationTimer);
+    const view = ++revision;
+    queue = [];
+    if (state.scale < 0.22) return;
     hydrationTimer = window.setTimeout(() => {
-      hydrateVisible().catch((error) => console.error(error));
+      if (surface.isConnected) hydrateVisible(view).catch((error) => console.error(error));
     }, homeCanvasHydration.delayMs);
   }
 
   return { update };
 }
 
-async function hydrateHomeCanvasNode(node, mediaLimit = 0) {
-  if (node.classList.contains("is-hydrated") || node.dataset.canvasHydrating) {
-    return { loadedMedia: 0 };
-  }
-
-  node.dataset.canvasHydrating = "true";
+async function hydrateHomeCanvasNode(node) {
+  if (node.classList.contains("is-hydrated")) return;
   let template = node.querySelector("[data-canvas-card-template]");
 
   if (!template) {
     const html = await loadHomeCanvasNodeContent(node);
+    // A newer view may have awaited the same cached chunk.
+    if (!node.isConnected || node.classList.contains("is-hydrated")) return;
     if (!html) {
-      delete node.dataset.canvasHydrating;
       node.classList.add("has-missing-content");
-      return { loadedMedia: 0 };
+      return;
     }
 
     template = document.createElement("template");
@@ -333,19 +321,6 @@ async function hydrateHomeCanvasNode(node, mediaLimit = 0) {
   }
 
   const content = template.content.cloneNode(true);
-  for (const image of content.querySelectorAll("img[data-src]")) {
-    image.addEventListener("error", () => {
-      const fallbackSrc = image.dataset.fallbackSrc;
-      if (fallbackSrc) {
-        delete image.dataset.fallbackSrc;
-        image.src = fallbackSrc;
-        return;
-      }
-      image.hidden = true;
-      node.classList.add("has-missing-media");
-    });
-  }
-
   node.querySelector(".home-canvas-card-placeholder")?.remove();
   node.querySelector(".visually-hidden")?.remove();
   if (template.parentNode === node) {
@@ -354,18 +329,8 @@ async function hydrateHomeCanvasNode(node, mediaLimit = 0) {
   } else {
     node.append(content);
   }
-  node.classList.remove("is-placeholder");
+  node.classList.remove("is-placeholder", "has-missing-content");
   node.classList.add("is-hydrated");
-  delete node.dataset.canvasHydrating;
-  const loadedMedia = loadHomeCanvasNodeMedia(node, mediaLimit);
-
-  if (node.querySelector("img[data-src]")) {
-    const loadRemainingMedia = () => loadHomeCanvasNodeMedia(node, Infinity);
-    node.addEventListener("pointerenter", loadRemainingMedia, { once: true, passive: true });
-    node.addEventListener("focus", loadRemainingMedia, { once: true });
-  }
-
-  return { loadedMedia };
 }
 
 async function loadHomeCanvasNodeContent(node) {
@@ -396,18 +361,31 @@ async function loadHomeCanvasNodeContent(node) {
   }
 }
 
-function loadHomeCanvasNodeMedia(node, limit = Infinity) {
-  let loaded = 0;
-  for (const image of node.querySelectorAll("img[data-src]")) {
-    if (loaded >= limit) break;
-    const src = image.dataset.src;
-    delete image.dataset.src;
-    if (src) {
-      image.src = src;
-      loaded += 1;
-    }
+function loadHomeCanvasImage(image, done) {
+  // The canvas owns the fallback so the document's capture handler cannot
+  // consume the preview error and prematurely release this download slot.
+  let fallback = image.dataset.fallbackSrc;
+  delete image.dataset.fallbackSrc;
+  function finish() {
+    image.removeEventListener("load", finish);
+    image.removeEventListener("error", retry);
+    done();
   }
-  return loaded;
+  function retry() {
+    if (fallback) {
+      image.src = fallback;
+      fallback = "";
+      return;
+    }
+    image.hidden = true;
+    image.closest(homeCanvasCardSelector)?.classList.add("has-missing-media");
+    finish();
+  }
+  image.addEventListener("load", finish);
+  image.addEventListener("error", retry);
+  image.loading = "eager";
+  image.src = image.dataset.src;
+  delete image.dataset.src;
 }
 
 function createHomeCanvasThemeLayer(lang, canvasSize) {
@@ -807,7 +785,10 @@ function initHomeCanvasInteractions(root, viewport, surface, toolbar, lang, canv
     node.addEventListener("pointerup", (event) => {
       if (!nodeDrag || nodeDrag.id !== event.pointerId || nodeDrag.node !== node) return;
 
-      if (nodeDrag.moved) suppressClickUntil = performance.now() + 250;
+      if (nodeDrag.moved) {
+        suppressClickUntil = performance.now() + 250;
+        updateVisibility(state);
+      }
       root.classList.remove("is-dragging-node");
       nodeDrag = null;
     });
