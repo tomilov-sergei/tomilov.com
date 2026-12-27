@@ -146,4 +146,11 @@ assert.deepEqual(await Promise.all([1, 2].map((id) =>
   context.loadHomeCanvasNodeContent({ dataset: { canvasCard: "brands-0|post:" + id } })
 )), ["one", "two"]);
 assert.equal(requests, 1);
-console.log("Home canvas OK: templates, preview sizes, zoom, stacks, concurrency, pan, overview, fallbacks and chunk cache");
+context.fetch = async (url, options) => {
+  assert.equal(url, "/screenshots/2245/");
+  assert.equal(options.cache, "no-cache");
+  assert.equal(options.headers.Accept, "text/html");
+  return { ok: true };
+};
+assert.ok((await context.fetchPageHtml("/screenshots/2245/")).ok);
+console.log("Home canvas OK: templates, preview sizes, zoom, stacks, concurrency, pan, overview, fallbacks, chunk and HTML cache");

@@ -927,6 +927,11 @@ function initHomeCanvasInteractions(root, viewport, surface, toolbar, lang, canv
   resizeObserver.observe(viewport);
 }
 
+// Revalidate saved HTML so a new release cannot show an older post than its feed.
+function fetchPageHtml(url) {
+  return fetch(url, { cache: "no-cache", headers: { Accept: "text/html" } });
+}
+
 function createHomeCanvasPostOverlay(root, lang) {
   const strings = getUi(lang);
   const overlay = document.createElement("dialog");
@@ -989,7 +994,7 @@ function createHomeCanvasPostOverlay(root, lang) {
     close.focus({ preventScroll: true });
 
     try {
-      const response = await fetch(href, { headers: { Accept: "text/html" } });
+      const response = await fetchPageHtml(href);
       if (!response.ok) throw new Error(`${href}: HTTP ${response.status}`);
 
       const html = await response.text();
@@ -1273,9 +1278,7 @@ async function swapPage(url, options = {}) {
     return;
   }
 
-  const response = await fetch(nextUrl.href, {
-    headers: { Accept: "text/html" },
-  });
+  const response = await fetchPageHtml(nextUrl.href);
 
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`);
