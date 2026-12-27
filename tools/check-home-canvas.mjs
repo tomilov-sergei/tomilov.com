@@ -91,4 +91,17 @@ target.images[0].dispatchEvent(new Event("error"));
 assert.equal(target.images[0].src, "original");
 assert.ok(!target.images[0].hidden);
 complete(target.images[0]);
-console.log("Home canvas OK: mobile cards, stacks, concurrency, pan, overview and photo fallback");
+// A cached chunk can be older than the HTML when a new post moves other
+// cards between topics. Revalidate it once, coalescing requests for siblings.
+let requests = 0;
+context.fetch = async (url, options) => {
+  requests += 1;
+  assert.equal(url, "/assets/canvas/ru-brands-0.json");
+  assert.equal(options.cache, "no-cache");
+  return { ok: true, json: () => ({ "post:1": "one", "post:2": "two" }) };
+};
+assert.deepEqual(await Promise.all([1, 2].map((id) =>
+  context.loadHomeCanvasNodeContent({ dataset: { canvasCard: "brands-0|post:" + id } })
+)), ["one", "two"]);
+assert.equal(requests, 1);
+console.log("Home canvas OK: mobile cards, stacks, concurrency, pan, overview, photo fallback and chunk cache");

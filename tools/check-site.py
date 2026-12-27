@@ -203,7 +203,13 @@ def check_home_canvas(errors, expected_cards, expected_photos):
             for path in (ROOT / "assets/canvas").glob(f"{lang}-*.json")
             if CANVAS_CHUNK_PATTERN.fullmatch(path.name)
         )
-        chunk_source = "\n".join(chunk.read_text(encoding="utf-8") for chunk in chunk_paths)
+        chunks = {chunk.stem[len(lang) + 1:]: chunk.read_text(encoding="utf-8") for chunk in chunk_paths}
+        chunk_source = "\n".join(chunks.values())
+        contents = {chunk: json.loads(data) for chunk, data in chunks.items()}
+        for card in re.findall(r' data-canvas-card="([^"]*)"', source):
+            chunk, _, key = card.partition("|")
+            if not contents.get(chunk, {}).get(key):
+                errors.append(f"Missing home card content in {lang}: {card}")
         preview_count = chunk_source.count('/assets/photos/canvas/')
         fallback_count = chunk_source.count('data-fallback-src=\\"https://tomilov.com/assets/photos/')
         counts.append(count)

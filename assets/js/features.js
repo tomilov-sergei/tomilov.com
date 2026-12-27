@@ -221,6 +221,8 @@ function initHomeCanvas(root) {
   root.classList.add("is-ready");
   if (toolbar) toolbar.hidden = false;
 
+  // A new document can move a card between chunks, even within a session.
+  homeCanvasContentChunks.clear();
   const visibility = initHomeCanvasVisibility(viewport, surface);
   initHomeCanvasInteractions(root, viewport, surface, toolbar, lang, canvasSize, visibility.update);
 }
@@ -343,6 +345,7 @@ async function loadHomeCanvasNodeContent(node) {
 
   if (!request) {
     request = fetch(`/assets/canvas/${lang}-${chunk}.json`, {
+      cache: "no-cache",
       headers: { Accept: "application/json" },
     }).then((response) => {
       if (!response.ok) throw new Error(`Canvas chunk ${chunk}: HTTP ${response.status}`);
@@ -355,7 +358,7 @@ async function loadHomeCanvasNodeContent(node) {
     const content = await request;
     return content[contentKey] || "";
   } catch (error) {
-    homeCanvasContentChunks.delete(cacheKey);
+    if (homeCanvasContentChunks.get(cacheKey) === request) homeCanvasContentChunks.delete(cacheKey);
     console.error(error);
     return "";
   }
