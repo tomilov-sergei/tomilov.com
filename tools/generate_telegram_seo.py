@@ -398,7 +398,8 @@ def render_media(items, post, lang="ru", eager_first=True):
 
 
 def render_media_item(media, post, index, lang="ru", eager_first=True):
-    aspect = f' style="aspect-ratio: {int(media["width"])} / {int(media["height"])}"' if media.get("width") and media.get("height") else ""
+    width, height = int(media.get("width") or 0), int(media.get("height") or 0)
+    aspect = f' style="aspect-ratio: {width} / {height}"' if width and height else ""
     alt = shared.escape_attr(media_alt(post, index, lang))
     src = shared.escape_attr(shared.telegram_asset_url(media.get("src")))
 
@@ -412,8 +413,15 @@ def render_media_item(media, post, index, lang="ru", eager_first=True):
             src = f'{src.split("#")[0]}#t=0.001'
         poster = f' poster="{shared.escape_attr(shared.telegram_asset_url(media.get("poster")))}"' if media.get("poster") else ""
         loop = " loop muted" if media.get("type") == "animation" else ""
-        return f"""<div class="screenshot-media-item is-video"{aspect}>
-            <video src="{src}" controls preload="metadata" playsinline{poster}{loop}></video>
+        container_style, player_style = aspect, ""
+        # A small Bot API poster can set the player's intrinsic width. For single
+        # landscape clips, let the video size the row using the original frame ratio.
+        if (poster and media.get("sourceMessageId") and width > height > 0
+                and len(post.get("media") or []) == 1):
+            container_style = ' style="min-height: 0; padding: 0; grid-template-columns: minmax(0, 1fr)"'
+            player_style = f' style="width: 100%; aspect-ratio: {width} / {height}"'
+        return f"""<div class="screenshot-media-item is-video"{container_style}>
+            <video src="{src}" controls preload="metadata" playsinline{poster}{loop}{player_style}></video>
           </div>"""
 
     if media.get("type") in {"audio", "voice_note"}:
