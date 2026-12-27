@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import generate_photo_seo as shared
 import generate_home_canvas
+import english_content
 import publish_markdown
 
 
@@ -29,12 +30,12 @@ COLLECTION_STYLES_VERSION = "20260813-research-1"
 
 def main():
     posts = sorted(
-        shared.read_json(POSTS_JSON_PATH, {"posts": []}).get("posts", []),
+        english_content.read_manifest(POSTS_JSON_PATH, "posts"),
         key=shared.post_sort_key,
         reverse=True,
     )
     photos = sorted(
-        shared.read_json(PHOTOS_JSON_PATH, {"photos": []}).get("photos", []),
+        english_content.read_manifest(PHOTOS_JSON_PATH, "photos"),
         key=shared.photo_sort_key,
         reverse=True,
     )
@@ -55,9 +56,10 @@ def main():
 
         posts_index_dir.mkdir(parents=True, exist_ok=True)
         publish_markdown.write_page(posts_index_dir / "index.html", render_posts_index(posts, lang))
-        publish_markdown.write_page(screenshots_dir / "index.html", render_screenshots_page(posts, lang))
+        feed_source = english_content.feed_attribute(screenshots_dir, "posts", posts) if lang == "en" else ""
+        publish_markdown.write_page(screenshots_dir / "index.html", render_screenshots_page(posts, lang, feed_source))
 
-    SITEMAP_PATH.write_text(render_sitemap(posts, photos), encoding="utf-8")
+    SITEMAP_PATH.write_text(shared.render_sitemap(posts, photos), encoding="utf-8")
     FEED_PATH.write_text(render_main_feed(posts, photos, "ru"), encoding="utf-8")
     EN_FEED_PATH.parent.mkdir(parents=True, exist_ok=True)
     EN_FEED_PATH.write_text(render_main_feed(posts, photos, "en"), encoding="utf-8")
@@ -114,7 +116,7 @@ def collection_description(lang):
     return "Личная обсерватория цифровых продуктов и визуальной культуры: наблюдения об интерфейсах, технологиях, брендах и красивых вещах."
 
 
-def render_screenshots_page(posts, lang="ru"):
+def render_screenshots_page(posts, lang="ru", feed_source=""):
     page_path = "/screenshots/"
     description = collection_description(lang)
     intro = (
@@ -175,7 +177,7 @@ def render_screenshots_page(posts, lang="ru"):
         <p class="collection-result" data-post-result aria-live="polite"></p>
       </section>
 
-      <section class="screenshot-feed" data-telegram-feed data-static-post-feed aria-live="polite">
+      <section class="screenshot-feed" data-telegram-feed data-static-post-feed{feed_source} aria-live="polite">
         {feed}
       </section>
 
@@ -183,7 +185,7 @@ def render_screenshots_page(posts, lang="ru"):
         <button class="button load-more" type="button" data-load-more hidden>{'Load more' if lang == 'en' else 'Показать ещё'}</button>
       </div>
     </main>
-    <script src="/script.js?v={shared.asset_version()}"></script>
+    <script src="/script.js?v={shared.script_version()}"></script>
   </body>
 </html>
 """
@@ -299,7 +301,7 @@ def render_post_page(post, newer, older, lang="ru"):
         {older_link}
       </nav>
     </main>
-    <script src="/script.js?v={shared.asset_version()}"></script>
+    <script src="/script.js?v={shared.script_version()}"></script>
   </body>
 </html>
 """
@@ -425,7 +427,8 @@ def render_media_item(media, post, index, lang="ru", eager_first=True):
 
 
 def render_rich_text(post, lang="ru"):
-    text = shared.post_text(post, lang)
+    # SEO excerpts collapse whitespace. Body text must still match the translated link spans.
+    text = (shared.translation(post, lang).get("text") or "").strip() or shared.post_text(post, lang)
     entities = shared.post_entities(post, lang)
     entity_text = "".join(str(entity.get("text", "")) for entity in entities)
 
@@ -449,8 +452,12 @@ def post_rich_content(post, lang="ru"):
     if not isinstance(rich_content, dict):
         return None
 
-    if lang == "en" and str(shared.translation(post, "en").get("text") or "").strip():
-        return None
+    if lang == "en":
+        translated = shared.translation(post, lang)
+        if isinstance(translated.get("richContent"), dict):
+            return translated["richContent"]
+        if str(translated.get("text") or "").strip():
+            return None
 
     return rich_content
 
@@ -607,7 +614,7 @@ def collect_rich_block_media(blocks):
 
 def render_rich_inline(value, post):
     if isinstance(value, str):
-        return shared.escape_html(value)
+        return escape_text_html(value)
     if isinstance(value, list):
         return "".join(render_rich_inline(item, post) for item in value)
     if not isinstance(value, dict):
@@ -679,60 +686,6 @@ def render_reactions(reactions):
 
 def reaction_label(reaction):
     return f"{reaction.get('emoji')} {reaction.get('count')}"
-
-
-def render_sitemap(posts, photos):
-    latest_post = shared.sitemap_date(posts[0].get("edited") or posts[0].get("date")) if posts else None
-    latest_photo = shared.sitemap_date(photos[0].get("uploadedAt") or photos[0].get("date")) if photos else None
-    static_urls = []
-    post_urls = []
-    photo_urls = []
-    static_urls.extend([
-        {"loc": shared.localized_url("/barcelona-guide/", "ru")},
-        *[
-            {"loc": shared.localized_url(article["path"], "ru"), "lastmod": article["lastmod"]}
-            for article in shared.RESEARCH_ARTICLES
-        ],
-    ])
-    for lang in shared.LANGUAGES:
-        static_urls.extend([
-            {"loc": shared.localized_url("/", lang)},
-            {"loc": shared.localized_url("/about/", lang)},
-            {"loc": shared.localized_url("/screenshots/", lang)},
-            {"loc": shared.localized_url("/photos/", lang), "lastmod": latest_photo},
-            {"loc": shared.localized_url("/places/", lang)},
-            {"loc": shared.localized_url("/research/", lang)},
-            {"loc": shared.localized_url("/photos/film/", lang), "lastmod": latest_photo},
-            {"loc": shared.localized_url("/photos/iphone/", lang), "lastmod": latest_photo},
-            {"loc": shared.localized_url("/photos/archive/", lang), "lastmod": latest_photo},
-            {"loc": shared.localized_url("/screenshots/posts/", lang), "lastmod": latest_post},
-        ])
-        post_urls.extend([
-            {
-                "loc": shared.localized_url(f"/screenshots/{post['id']}/", lang),
-                "lastmod": shared.sitemap_date(post.get("edited") or post.get("date")),
-            }
-            for post in posts
-        ])
-        photo_urls.extend([
-            {
-                "loc": shared.localized_url(f"/photos/{photo['id']}/", lang),
-                "lastmod": shared.sitemap_date(photo.get("uploadedAt") or photo.get("date")),
-                "image": {
-                    "loc": shared.photo_asset_url(photo.get("src")),
-                    "title": shared.photo_title(photo, 110, lang),
-                    "caption": shared.photo_caption(photo, lang) or shared.photo_title(photo, 110, lang),
-                },
-            }
-            for photo in photos
-        ])
-    body = "\n".join(shared.render_sitemap_url(url) for url in [*static_urls, *post_urls, *photo_urls])
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-{body}
-</urlset>
-"""
 
 
 def render_screenshots_feed(posts, lang="ru"):

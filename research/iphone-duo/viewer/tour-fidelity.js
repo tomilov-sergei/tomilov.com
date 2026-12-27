@@ -1,3 +1,4 @@
+import {localize} from './language.js?v=language-1';
 import * as THREE from './vendor/build/three.module.js';
 import {CameraHandoff} from './camera-handoff.js';
 
@@ -8,7 +9,7 @@ export function tourInterval(fold) {
 }
 const read = async path => {
   const response = await fetch(path);
-  if (!response.ok) throw new Error(`Не удалось загрузить ${path}`);
+  if (!response.ok) throw new Error(localize(`Не удалось загрузить ${path}`, `Could not load ${path}`));
   return response.json();
 };
 const modelRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.5708, 3.1416, 0, 'YXZ'));
@@ -57,7 +58,7 @@ export async function createReflectionTour({renderer, loader, phone, definitions
     const root = gltf.scene, index = indexScene(root);
     const states = labels.map(label => {
       const state = variants.find(v => v['@states'].includes(label));
-      if (!state) throw new Error(`Нет отражений ${label}, слой ${layer}`);
+      if (!state) throw new Error(localize(`Нет отражений ${label}, слой ${layer}`, `Missing reflections for ${label}, layer ${layer}`));
       return state;
     });
     const scene = new THREE.Scene();

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="/research/iphone-duo/viewer/">
+<title>iPhone Duo — Anatomy of an Object · Seryozha Tomilov</title>
+<meta name="description" content="Fold the phone, pull its layers apart and change the lighting in this interactive study of the iPhone Duo 3D model.">
+<link rel="canonical" href="https://tomilov.com/en/research/iphone-duo/">
+<link rel="alternate" hreflang="ru" href="https://tomilov.com/research/iphone-duo/">
+<link rel="alternate" hreflang="en" href="https://tomilov.com/en/research/iphone-duo/">
+<link rel="alternate" hreflang="x-default" href="https://tomilov.com/research/iphone-duo/">
+<meta property="og:title" content="iPhone Duo — Anatomy of an Object"><meta property="og:description" content="Fold the phone, pull its layers apart and change the lighting."><meta property="og:type" content="website"><meta property="og:url" content="https://tomilov.com/en/research/iphone-duo/"><meta property="og:image" content="https://tomilov.com/assets/research/iphone-duo-fold.svg">
+<link rel="icon" href="/assets/favicon.png?v=20261004-circle-32">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Lora:wght@500;600&family=Manrope:wght@800&display=swap">
+<link rel="stylesheet" href="/research/iphone-duo/viewer/experience-v2.css?v=language-1">
+</head><body>
+<header class="site-nav"><a class="brand" href="/en/">SS/84</a><a href="/en/research/">← Laboratory</a><span>3D / 2026</span>
+<nav class="language-switcher" aria-label="Language"><a href="/research/iphone-duo/" lang="ru" hreflang="ru">рус</a><span aria-hidden="true">/</span><a href="/en/research/iphone-duo/" lang="en" hreflang="en" aria-current="true">eng</a></nav></header>
+<div id="boot" role="status">Building the scene…</div><div id="err" role="alert"></div>
+<main id="ui" hidden>
+<div class="intro"><p class="eyebrow">3D Laboratory</p><h1 aria-label="Anatomy of an object">Anatomy<br> <em>of an object.</em></h1><p class="model-name">iPhone Duo · 4.90 MB</p><p class="model-tech">glTF · Three.js · WebGL 2 · GLSL<br>67,494 triangles · 27 bones</p><p class="asset-note">Model and textures only. Wallpaper and lighting load separately.</p></div>
+<section class="control-card" aria-label="Model lab">
+<div class="utility"><button class="text-button" id="reframe">Fit model ↗</button><button class="text-button" id="reset">Reset all ↺</button></div>
+<section class="lab-section" aria-labelledby="section-01"><h2 id="section-01"><span>01</span>Fold</h2>
+
+<div class="range-heading"><label for="fold">Opening angle</label><output id="foldv">0.33</output></div><input type="range" id="fold" min="0" max="1000" value="333" aria-label="Phone opening angle">
+<div class="range-ends"><span>Closed</span><span>Open</span></div>
+<div class="chips" id="showcase" role="group" aria-label="Phone position"></div><p class="hint" id="poseStatus" role="status"></p>
+<div class="play-row"><button class="btn" id="play">Unfold ↗</button></div><label class="chk loop-control"><input type="checkbox" id="cyc"> Loop animation</label>
+<p class="lab-note">The phone’s parts share a skeleton of 27 bones. As the phone folds, the screen, frame and hinge move together as a single mechanism. A spring smooths out slider movements and pulls the hinge toward the fully open or closed position. Even a quick flick produces a gentle transition.</p>  <label class="chk"><input type="checkbox" id="tSkel"> Show skeleton (bones)</label>
+</section>
+<section class="lab-section" aria-labelledby="section-02"><h2 id="section-02"><span>02</span>Take it apart</h2>
+
+<div class="range-heading"><label for="explode">Layer spacing</label><output id="explodev">0%</output></div><input type="range" id="explode" min="0" max="1000" value="0">
+<div class="range-ends"><span>Assembled</span><span>Separated</span></div>
+<div class="play-row"><button class="btn" id="disassemble">Disassemble ↗</button><button class="btn ghost" id="assemble">Assemble ↙</button></div>
+<div class="layout-switch" role="group" aria-label="Disassembly mode"><button data-layout="layers" aria-pressed="true">By layer</button><button data-layout="radial" aria-pressed="false">From center</button></div>
+<p class="hint">62 objects · 4 groups of surfaces.</p><label class="chk"><input type="checkbox" id="tBox"> Show bounding boxes</label>
+<p class="lab-note">The exploded view groups the surfaces by how the renderer draws them. Each screen gets its own layer. Metal surfaces form a third layer and the rest form a fourth. The layers separate one after another, just slowly enough to follow the sequence. These groups describe how the model is drawn and may differ from the physical parts inside the phone.</p><p class="lab-note">The logo is part of the geometry, so its outline stays sharp as you zoom in, regardless of image resolution. Switch to wireframe to see where the triangles went. Compare the mesh density on flat surfaces, rounded edges and tiny details.</p>
+</section>
+<section class="lab-section" aria-labelledby="section-03"><h2 id="section-03"><span>03</span>Light and materials</h2>
+<div id="lightingPresets" class="chips lighting-presets" role="group" aria-label="Lighting setups"></div><p id="lightingInfo" class="mode-readout" role="status">The original lighting changes as the phone unfolds and as you switch between preset poses.</p><div class="range-heading"><label for="lightingStrength">Light intensity</label><output id="lightingStrengthValue" for="lightingStrength">50%</output></div><input id="lightingStrength" type="range" min="0" max="100" step="1" value="50" aria-describedby="lightingStrengthHint"><p id="lightingStrengthHint" class="hint">Softer light gives you subtler reflections and a more muted background. Neutral fill keeps the shape visible.</p><p class="lab-note">Each setup changes the environment reflected in the phone while preserving the original material colors. Metal, glass and matte surfaces all respond differently to the same light sources. The image on the display keeps its own colors.</p>
+<p class="lab-note">Reflections of light and dark cards define the shape of the metal. The cards move between preset camera angles. The original lighting setup uses three groups of environment maps. Two blend precomputed states. The third updates its reflection map as the light sources move.</p><label class="chk"><input type="checkbox" id="tIbl" checked> Environment reflections and EXR</label><div class="chips" id="modes"></div>
+
+
+  <p id="modeinfo" class="mode-readout" role="status"></p>
+<p class="lab-note">Even the flash has its own material maps. Roughness controls the width of a highlight, metalness affects the way a surface reflects light, and occlusion darkens the seams. A single texture can store all three in separate channels. Use the modes above to inspect each one.</p><p class="lab-note">Some of the crisp reflections in the lenses come from duplicate geometry. It’s a practical trick for a product shot. You can place the highlight exactly where you want it and save the cost of ray tracing.</p>
+</section>
+<section class="lab-section" aria-labelledby="section-04"><h2 id="section-04"><span>04</span>A scene inside the screen</h2>
+<p class="lab-note">The wallpaper is a second 3D scene, with a sky, stars, mountains and two dunes. The layers sit at different depths, creating parallax. The landscape camera follows the hinge with a spring of its own, so the wallpaper can move at a different pace from the phone.</p><label class="chk"><input type="checkbox" id="tWp" checked> Live wallpaper on screen</label><label class="chk"><input type="checkbox" id="tUi" checked> UI overlay</label><div id="wpLayers"></div>
+</section>
+<section class="lab-section" aria-labelledby="section-05"><h2 id="section-05"><span>05</span>Projection and blur</h2>
+<p class="lab-note">The renderer first draws the wallpaper into a texture, then projects it onto the screen. The blur samples mip levels, progressively smaller copies of the texture prepared in advance. This smooths over the change in perspective as the phone folds. The effect is tuned for the presentation camera. Move the camera freely to see where the illusion breaks down.</p>
+  <label class="chk"><input type="checkbox" id="tBlur" checked> Blur</label>
+  <label class="chk"><input type="checkbox" id="tProj" checked> Project wallpaper</label>
+  <label class="chk"><input type="checkbox" id="tWipeAuto" checked> Link to opening angle</label>
+  <div class="row"><label for="wipe">Blur strength</label><input type="range" id="wipe" min="0" max="1000" value="0"><output id="wipev">0.00</output></div>
+  <div class="row"><label for="wipePos">Blur boundary</label><input type="range" id="wipePos" min="0" max="1000" value="1000"><output id="wipePosv">1.00</output></div>
+
+</section>
+<section class="lab-section" aria-labelledby="section-06"><h2 id="section-06"><span>06</span>Wallpaper settings</h2>
+<p class="lab-note">These settings change the scene inside the display while leaving the phone’s geometry intact. Shift the viewpoint to test parallax or tilt the landscape camera to see how it moves. Brightness and unlock progress feed directly into the wallpaper shader.</p>
+  <div class="row"><label for="unlock">Unlock progress</label><input type="range" id="unlock" min="0" max="1000" value="0"><output id="unlockv">0.00</output></div>
+  <div class="row"><label for="dim">Brightness</label><input type="range" id="dim" min="0" max="1000" value="1000"><output id="dimv">1.00</output></div>
+  <div class="row"><label for="gx">Viewpoint X</label><input type="range" id="gx" min="-100" max="100" value="0"><output id="gxv">0.000</output></div>
+  <div class="row"><label for="gy">Viewpoint Y</label><input type="range" id="gy" min="-100" max="100" value="0"><output id="gyv">0.000</output></div>
+  <div class="row"><label for="tilt">Tilt, °</label><input type="range" id="tilt" min="-40" max="40" value="0"><output id="tiltv">0</output></div>
+
+</section>
+<section class="lab-section" aria-labelledby="section-07"><h2 id="section-07"><span>07</span>Camera</h2>
+<label class="chk"><input type="checkbox" id="tTourCamera" checked> Use scene camera</label>
+  <div class="chips" id="views"></div>
+  <p class="hint">Drag to rotate. Hold Shift while dragging or use the right mouse button to pan. Scroll or pinch to zoom. On a touchscreen, use one finger to rotate and two to pan and zoom.</p>
+<label class="chk"><input type="checkbox" id="tRot"> Auto-rotate</label>
+</section>
+<section class="lab-section" aria-labelledby="section-08"><h2 id="section-08"><span>08</span>Rendering and diagnostics</h2>
+<p class="lab-note">An intermediate render pass isolates the landscape from the phone and its screen interface. You can inspect it before projection and blur. The renderer reuses the result while the settings stay constant and redraws it as the scene moves. That saves GPU work.</p><label class="chk"><input type="checkbox" id="tRt"> Show the wallpaper pass over the model</label><label class="chk"><input type="checkbox" id="tLut" checked> Flip LUT vertically</label><label class="chk"><input type="checkbox" id="tRig"> Use assetRoot coordinates for the camera</label><div id="stat">—</div>
+</section>
+</section></main><div class="stage-tools" aria-label="Model controls"><div class="gesture-switch"><button data-gesture="rotate" aria-pressed="true">Rotate</button><button data-gesture="pan" aria-pressed="false">Pan</button></div><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="stageReset" title="Reset position" aria-label="Reset position">↺ Reset</button></div>
+<noscript>Enable JavaScript to use the interactive scene.</noscript>
+<script type="module" src="/research/iphone-duo/viewer/experience-v2.js?v=language-1"></script></body></html>

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 
+import argparse
 import json
 import re
 import sys
+from html import unescape
 from html.parser import HTMLParser
+from itertools import product
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
+
+import english_content
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -109,10 +114,11 @@ def read_manifest(path, collection):
     items = payload.get(collection)
     if not isinstance(items, list):
         raise ValueError(f"{path.relative_to(ROOT)} must contain a {collection} list")
+    english_content.apply_release_translations(items, collection)
     return payload, items
 
 
-def check_manifests(errors):
+def check_manifests(errors, require_english=False):
     posts_payload, posts = read_manifest(ROOT / "assets/telegram/posts.json", "posts")
     _, photos = read_manifest(ROOT / "assets/photos/photos.json", "photos")
 
@@ -134,14 +140,29 @@ def check_manifests(errors):
                 errors.append(f"Missing generated photo page: {path.relative_to(ROOT)}")
 
     text_posts = [post for post in posts if str(post.get("text", "")).strip()]
-    translated_posts = [
-        post for post in text_posts
-        if str(((post.get("translations") or {}).get("en") or {}).get("text", "")).strip()
-    ]
-    translated_photos = [
-        photo for photo in photos
-        if (photo.get("translations") or {}).get("en")
-    ]
+    translated_posts = 0
+    for post in text_posts:
+        translation = (post.get("translations") or {}).get("en") or {}
+        if (translation.get("text") or "").strip():
+            translated_posts += 1
+        elif require_english:
+            errors.append(f"Missing English text for post {post['id']}")
+
+    labeled_photos = translated_photos = 0
+    for photo in photos:
+        location = photo.get("location") or {}
+        fields = {"caption": photo.get("caption"), "alt": photo.get("alt"),
+                  "locationLabel": location.get("label") or location.get("name")}
+        expected = [name for name, value in fields.items() if (value or "").strip()]
+        if not expected:
+            continue
+        labeled_photos += 1
+        translation = (photo.get("translations") or {}).get("en") or {}
+        missing = [key for key in expected if not (translation.get(key) or "").strip()]
+        if not missing:
+            translated_photos += 1
+        elif require_english:
+            errors.append(f"Missing English fields for photo {photo['id']}: {', '.join(missing)}")
 
     return {
         "posts": len(posts),
@@ -149,9 +170,10 @@ def check_manifests(errors):
         "hdr_photos": sum(bool(photo.get("hdr")) for photo in photos),
         "sdr_photos": sum(not photo.get("hdr") for photo in photos),
         "missing_media": len(posts_payload.get("missing") or []),
-        "translated_posts": len(translated_posts),
+        "translated_posts": translated_posts,
         "text_posts": len(text_posts),
-        "translated_photos": len(translated_photos),
+        "translated_photos": translated_photos,
+        "labeled_photos": labeled_photos,
     }
 
 
@@ -268,15 +290,21 @@ def check_xml(errors):
     for location in sorted(required_photo_indexes - set(locations)):
         errors.append(f"Sitemap is missing photo index: {location}")
 
-    required_research_urls = {
-        "https://tomilov.com/research/iphone-duo/",
-        "https://tomilov.com/research/",
-        "https://tomilov.com/en/research/",
-        "https://tomilov.com/research/speed-and-business/",
-        "https://tomilov.com/research/aesthetics-and-business/",
+    required_pages = {
+        "/about/iskra/", "/about/iskra/privacy/", "/barcelona-guide/", "/research/",
+        "/research/iphone-duo/", "/research/speed-and-business/", "/research/aesthetics-and-business/",
     }
-    for location in sorted(required_research_urls - set(locations)):
-        errors.append(f"Sitemap is missing research page: {location}")
+    urls = set(locations)
+    for path in required_pages:
+        if f"https://tomilov.com{path}" not in urls:
+            errors.append(f"Sitemap is missing page: {path}")
+
+    # Both language versions must remain discoverable after either live generator runs.
+    for location in urls:
+        path = urlsplit(location).path
+        counterpart = path[3:] if path.startswith("/en/") else "/en" + path
+        if f"https://tomilov.com{counterpart}" not in urls:
+            errors.append(f"Missing language counterpart in sitemap: {location}")
 
     for location in locations:
         target = local_target(location, ROOT / "sitemap.xml")
@@ -293,15 +321,20 @@ def check_page_contracts(errors, manifest_summary):
             errors.append(f"Research index structure is incomplete: {path.relative_to(ROOT)}")
         if source.count('<a class="research-card') != 3:
             errors.append(f"Research index must contain three article cards: {path.relative_to(ROOT)}")
+        prefix = "/en" if path.is_relative_to(ROOT / "en") else ""
         for article_path in ("speed-and-business", "aesthetics-and-business", "iphone-duo"):
-            if f'href="/research/{article_path}/"' not in source:
+            if f'href="{prefix}/research/{article_path}/"' not in source:
                 errors.append(f"Research index is missing {article_path}: {path.relative_to(ROOT)}")
 
-    research_articles = (
-        (ROOT / "research/speed-and-business/index.html", "https://tomilov.com/research/speed-and-business/"),
-        (ROOT / "research/aesthetics-and-business/index.html", "https://tomilov.com/research/aesthetics-and-business/"),
-    )
-    for research_article, canonical_url in research_articles:
+    for prefix in ("", "/en"):
+        places = ROOT / prefix.lstrip("/") / "places/index.html"
+        if f'href="{prefix}/barcelona-guide/"' not in places.read_text(encoding="utf-8"):
+            errors.append(f"Missing local guide: {places.relative_to(ROOT)}")
+
+    for prefix, slug in product(("", "/en"), ("speed-and-business", "aesthetics-and-business")):
+        research_article = ROOT / prefix.lstrip("/") / "research" / slug / "index.html"
+        canonical_url = f"https://tomilov.com{prefix}/research/{slug}/"
+        sources_title = "Primary sources" if prefix else "Первоисточники"
         research_source = research_article.read_text(encoding="utf-8")
         if (
             research_source.count("<h1") != 1
@@ -310,11 +343,11 @@ def check_page_contracts(errors, manifest_summary):
             or research_source.count('class="a-appendix"') != 1
         ):
             errors.append(f"Research article structure is incomplete: {research_article.relative_to(ROOT)}")
-        if research_source.count('<ol class="bib">') != 1 or "Первоисточники" not in research_source:
+        if research_source.count('<ol class="bib">') != 1 or sources_title not in research_source:
             errors.append(f"Research article sources are missing: {research_article.relative_to(ROOT)}")
         if f'<link rel="canonical" href="{canonical_url}">' not in research_source:
             errors.append(f"Research article canonical is missing: {research_article.relative_to(ROOT)}")
-        if '"@type":"Report"' not in research_source or 'href="/research/"' not in research_source:
+        if '"@type":"Report"' not in research_source or f'href="{prefix}/research/"' not in research_source:
             errors.append(f"Research article metadata is incomplete: {research_article.relative_to(ROOT)}")
 
     for path in (ROOT / "about/index.html", ROOT / "en/about/index.html"):
@@ -343,12 +376,36 @@ def check_page_contracts(errors, manifest_summary):
             errors.append(f"HDR feed badge count does not match the manifest: {path.relative_to(ROOT)}")
 
 
+def check_english(errors):
+    # Check rendered pages and lazy-loaded cards as well as translation fields.
+    english = ROOT / "en"
+    files = [*english.rglob("index.html"), *english.rglob("feed.xml")]
+    files.extend(p for p in (ROOT / "assets/canvas").glob("en-*.json") if CANVAS_CHUNK_PATTERN.fullmatch(p.name))
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        if path.suffix == ".html":
+            if '<html lang="en">' not in source:
+                errors.append(f"Incorrect English document language: {path.relative_to(ROOT)}")
+            for lang in ("ru", "en"):
+                if f'hreflang="{lang}"' not in source:
+                    errors.append(f"Missing {lang} alternate: {path.relative_to(ROOT)}")
+        text = unescape(source).replace(">рус<", "><")
+        match = re.search(r"[а-яА-ЯёЁ]+", text)
+        if match:
+            errors.append(f"Check Cyrillic text in {path.relative_to(ROOT)}: {match.group()}")
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--english", action="store_true", help="Audit translation coverage and Cyrillic text in English output")
+    args = parser.parse_args()
     errors = []
 
     try:
         html_count, reference_count = check_html(errors)
-        manifest_summary = check_manifests(errors)
+        manifest_summary = check_manifests(errors, args.english)
+        if args.english:
+            check_english(errors)
         canvas_count = check_home_canvas(
             errors,
             manifest_summary["posts"] + manifest_summary["photos"],
@@ -373,7 +430,7 @@ def main():
         f"posts={manifest_summary['posts']} photos={manifest_summary['photos']} "
         f"canvas_cards={canvas_count} "
         f"post_translations={manifest_summary['translated_posts']}/{manifest_summary['text_posts']} "
-        f"photo_translations={manifest_summary['translated_photos']}/{manifest_summary['photos']} "
+        f"photo_translations={manifest_summary['translated_photos']}/{manifest_summary['labeled_photos']} "
         f"missing_media={manifest_summary['missing_media']}"
     )
     return 0

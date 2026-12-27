@@ -1,18 +1,18 @@
-
+import {localize} from './language.js?v=language-1';
 import * as THREE from './vendor/build/three.module.js';
-import {createStudioLighting,lightPresets} from './studio-lighting.js?v=soft-2';
+import {createStudioLighting,lightPresets} from './studio-lighting.js?v=language-1';
 import {TourSpring} from './tour-spring.js';
 import {CameraHandoff} from './camera-handoff.js';
 import {GLTFLoader}    from './vendor/examples/jsm/loaders/GLTFLoader.js';
 import {EXRLoader}     from './vendor/examples/jsm/loaders/EXRLoader.js';
 import {InspectionControls} from './inspection-controls.js';
-import {createReflectionTour, createTourCamera, worldToModel} from './tour-fidelity.js';
-import {createAoTour, createScreenTour} from './material-fidelity.js';
+import {createReflectionTour, createTourCamera, worldToModel} from './tour-fidelity.js?v=language-1';
+import {createAoTour, createScreenTour} from './material-fidelity.js?v=language-1';
 import {WallpaperState} from './wallpaper-motion.js';
 import {HingeState} from './hinge-motion.js';
 import {tourLabels, tourState, sampleTour, mergeVariant} from './showcase-state.js';
 import {createShowcaseScreens} from './showcase-screens.js';
-import {createShowcaseMasks} from './showcase-masks.js';
+import {createShowcaseMasks} from './showcase-masks.js?v=language-1';
 
 const $ = s => document.querySelector(s);
 const boot = $('#boot'), say = t => boot.textContent = t;
@@ -178,7 +178,7 @@ const wpTarget = new THREE.WebGLRenderTarget(RT_W, RT_H, {samples:4});
 wpTarget.texture.colorSpace = THREE.SRGBColorSpace;
 
 const gltfLoader=new GLTFLoader(), exrLoader=new EXRLoader(), texLoader=new THREE.TextureLoader();
-const txt = f => fetch('shaders/static/'+f).then(r=>{ if(!r.ok) throw new Error('нет файла '+f); return r.text(); });
+const txt = f => fetch('shaders/static/'+f).then(r=>{ if(!r.ok) throw new Error(localize('нет файла ', 'File not found — ')+f); return r.text(); });
 
 /* Свойства текстур берём из wallpaper-shader-assets.lsd (id → colorSpace/wrap/filter/flipY).
    Числовые коды — константы three.js: 1000 Repeat, 1001 ClampToEdge, 1002 MirroredRepeat,
@@ -210,7 +210,7 @@ function flipDataRows(tex){            // вертикальный перево�
 
 async function loadTex(id){
   const a = ASSETS[id];
-  if (!a) throw new Error('нет ассета '+id);
+  if (!a) throw new Error(localize('нет ассета ', 'Asset not found — ')+id);
   const isEXR = a.file.endsWith('.exr');
   const t = await (isEXR ? exrLoader.loadAsync('wp/'+a.file) : texLoader.loadAsync('wp/'+a.file));
   const p = a.props;
@@ -261,7 +261,7 @@ async function buildWallpaper(){
   let applied=0;
   for (let i=0;i<PASSES.length;i++){
     const p=PASSES[i];
-    say(`обои: слой ${i+1}/5 — ${p.key}…`);
+    say(localize(`обои: слой ${i+1}/5 — ${p.key}…`, `Loading wallpaper layer ${i+1} of 5 — ${p.key}…`));
     const frag=await txt(p.frag), lut=LUT_HEIGHTS[p.key];
     const defines = {OBJECT_INDEX:i, COLOR_INDEX:'0.0',
       TEXTURE_SPACE_LOCATION: vec3s(TEXTURE_SPACE_LOCATIONS[i]),
@@ -283,14 +283,20 @@ async function buildWallpaper(){
       transparent: false});
     const mesh = wpScene.getObjectByName(p.mesh);
     if (mesh){ mesh.material=mat; mesh.renderOrder=i; mesh.frustumCulled=false; p.node=mesh; applied++; }
-    else console.warn('меш слоя не найден:', p.mesh);
+    else console.warn(localize('меш слоя не найден:', 'Layer mesh not found'), p.mesh);
   }
   // переключатели видимости слоёв
   const box=$('#wpLayers');
   PASSES.forEach(p=>{
     if(!p.node) return;
     const l=document.createElement('label'); l.className='chk';
-    const names={sky:'Небо',stars:'Звёзды',hills:'Горный хребет',duneBack:'Дальняя дюна',duneFront:'Ближняя дюна'};
+    const names = {
+      sky: localize('Небо', 'Sky'),
+      stars: localize('Звёзды', 'Stars'),
+      hills: localize('Горный хребет', 'Mountain range'),
+      duneBack: localize('Дальняя дюна', 'Far dune'),
+      duneFront: localize('Ближняя дюна', 'Near dune'),
+    };
     l.innerHTML=`<input type="checkbox" checked> ${names[p.key]||p.key}`;
     l.firstChild.onchange=e=>p.node.visible=e.target.checked;
     box.appendChild(l);
@@ -491,7 +497,7 @@ let tourLighting = null, reflectionTour = null, aoTour = null, updateScreenTour 
 async function setupTourLighting(pmrem) {
   const read = async path => {
     const response = await fetch(path);
-    if (!response.ok) throw new Error(`нет файла ${path}`);
+    if (!response.ok) throw new Error(localize(`нет файла ${path}`, `File not found — ${path}`));
     return response.json();
   };
   const [manifest, variants] = await Promise.all([
@@ -507,7 +513,7 @@ async function setupTourLighting(pmrem) {
   manifest.children.forEach(visit);
   const states = tourLabels.map(name => {
     const state = mergeVariant(variants,name);
-    if (!state) throw new Error(`нет состояния ${name}`);
+    if (!state) throw new Error(localize(`нет состояния ${name}`, `State not found — ${name}`));
     return state;
   });
   const envGroups = new Map();
@@ -574,20 +580,20 @@ let showcaseScreens=null,showcaseMasks=null;
 let phone=null, mixer=null, foldAction=null, foldClip=null, screens=[], envTex=null;
 
 async function build(){
-  say('индекс ассетов обоев…');
+  say(localize('индекс ассетов обоев…', 'Loading the wallpaper asset index…'));
   await loadAssetIndex();
-  say('риг камеры обоев…');
+  say(localize('риг камеры обоев…', 'Setting up the wallpaper camera rig…'));
   wpRig = new WallpaperCamera(await (await fetch('poses.json')).json(), 'inner');
   const applied = await buildWallpaper();
 
-  say('чанки Wipe…');
+  say(localize('чанки Wipe…', 'Loading Wipe shader chunks…'));
   await loadWipeChunks();
-  say('композит экрана…');
+  say(localize('композит экрана…', 'Compositing the screens…'));
   // размеры таргетов считает сам screenCrop() от ландшафтного таргета обоев
   innerComp = await makeScreenComposite('inner', 'lockscreen_ui_inner-wallpaper_png.avif');
   outerComp = await makeScreenComposite('outer', 'lockscreen_ui_outer-wallpaper_png.avif');
 
-  say('телефон…');
+  say(localize('телефон…', 'Loading the phone model…'));
   // The packed GLB has stale extension texture indices. Read the unmodified
   // source glTF and its original AVIF maps instead.
   const decoded = await (await fetch('reference/decoded/index.json')).json();
@@ -599,7 +605,7 @@ async function build(){
   // Keep the on-disk glTF unchanged, but describe fallback bytes truthfully.
   // URL rewriting alone leaves the old AVIF URI/mimeType in the parser's cache.
   const modelResponse=await fetch('main_model.gltf');
-  if(!modelResponse.ok)throw new Error('Не удалось загрузить main_model.gltf');
+  if(!modelResponse.ok)throw new Error(localize('Не удалось загрузить main_model.gltf', 'Could not load main_model.gltf'));
   const sourceModel=await modelResponse.json();
   for(const image of sourceModel.images){
     const replacement=fallback.get(image.uri);
@@ -607,13 +613,13 @@ async function build(){
   }
   const sourceLoader = new GLTFLoader(manager).setResourcePath('model/');
   const g = await sourceLoader.parseAsync(sourceModel,'model/');
-  if(sourceFailure) throw new Error(`Не удалось загрузить текстуру модели: ${sourceFailure}`);
+  if(sourceFailure) throw new Error(localize(`Не удалось загрузить текстуру модели: ${sourceFailure}`, `Could not load model texture ${sourceFailure}`));
   phone=g.scene; poseRoot.add(phone);
   mixer=new THREE.AnimationMixer(phone);
   foldClip=g.animations.find(a=>a.name==='Slider')||g.animations[0];
   foldAction=mixer.clipAction(foldClip); foldAction.play(); foldAction.paused=true;
 
-  const wire=(node,comp,cfg)=>{ const m=phone.getObjectByName(node); if(!m){console.warn('экран не найден',node);return;}
+  const wire=(node,comp,cfg)=>{ const m=phone.getObjectByName(node); if(!m){console.warn(localize('экран не найден', 'Screen not found'),node);return;}
     const w = makeWipeMaterial(comp.target.texture, cfg, m.material);
     comp.blurMat.uniforms.blurBounds.value.fromArray(cfg.blurBounds);
     comp.wipePosition = cfg.wipePosition;
@@ -625,7 +631,7 @@ async function build(){
   updateScreenTour = await createScreenTour(screens);
   showcaseScreens = await createShowcaseScreens();
 
-  say('окружение: IBL…');
+  say(localize('окружение: IBL…', 'Setting up image-based lighting…'));
   const pmrem=new THREE.PMREMGenerator(renderer);
   const exr=await exrLoader.loadAsync('wp/SfFEyQuyjAgUwjH.exr');
   exr.mapping=THREE.EquirectangularReflectionMapping;
@@ -644,15 +650,17 @@ async function build(){
 
   setFold(1/3);
   sceneReady=true; boot.hidden=true; $('#ui').hidden=false;
-  $('#stat').textContent =
-    `слоёв обоев   ${applied}/5\n`+
-    `экранов       ${screens.length}\n`+
-    `клип          ${foldClip.name} ${foldClip.duration.toFixed(2)}s\n`+
-    `обои RT       ${RT_W}×${RT_H} (ландшафт)\n`+
-    `внутр. экран  ${innerComp.target.width}×${innerComp.target.height}\n`+
-    `внешн. экран  ${outerComp.target.width}×${outerComp.target.height}\n`+
-    `частей        ${parts.length}\n`+
-    `AO-материалов ${aoTour.count} (${aoTour.animatedCount} со смешиванием)`;
+  const stat = (ru, en, value) => localize(ru, en).padEnd(18) + value;
+  $('#stat').textContent = [
+    stat('слоёв обоев', 'Wallpaper layers', `${applied}/5`),
+    stat('экранов', 'Screens', screens.length),
+    stat('клип', 'Clip', `${foldClip.name} ${foldClip.duration.toFixed(2)}s`),
+    stat('обои RT', 'Wallpaper RT', `${RT_W}×${RT_H} (${localize('ландшафт', 'landscape')})`),
+    stat('внутр. экран', 'Inner screen', `${innerComp.target.width}×${innerComp.target.height}`),
+    stat('внешн. экран', 'Outer screen', `${outerComp.target.width}×${outerComp.target.height}`),
+    stat('частей', 'Parts', parts.length),
+    stat('AO-материалов', 'AO materials', `${aoTour.count} (${aoTour.animatedCount} ${localize('со смешиванием', 'blended')})`),
+  ].join('\n');
   window.__ready={applied, screens:screens.length};
 }
 
@@ -773,17 +781,17 @@ function requestExplode(value){
 }
 
 const MODES = [
-  ['none',   'как есть'],
-  ['wire',   'каркас'],
-  ['normals','нормали'],
-  ['uv',     'UV-развёртка'],
-  ['albedo', 'базовый цвет'],
-  ['rough',  'шероховатость'],
-  ['metal',  'металличность'],
-  ['ao',     'AO-карта'],
-  ['nmap',   'карта нормалей'],
-  ['emissive','свечение'],
-  ['env',    'только окружение (IBL)'],
+  ['none',   localize('как есть', 'full material')],
+  ['wire',   localize('каркас', 'wireframe')],
+  ['normals',localize('нормали', 'normals')],
+  ['uv',     localize('UV-развёртка', 'UV layout')],
+  ['albedo', localize('базовый цвет', 'base color')],
+  ['rough',  localize('шероховатость', 'roughness')],
+  ['metal',  localize('металличность', 'metalness')],
+  ['ao',     localize('AO-карта', 'AO map')],
+  ['nmap',   localize('карта нормалей', 'normal map')],
+  ['emissive',localize('свечение', 'emission')],
+  ['env',    localize('только окружение (IBL)', 'environment only (IBL)')],
 ];
 const MAP_OF = {albedo:'map', rough:'roughnessMap', metal:'metalnessMap',
                 ao:'aoMap', nmap:'normalMap', emissive:'emissiveMap'};
@@ -828,8 +836,20 @@ function setMode(mode){
     p.mesh.material = m;
   }
 
-  const explanations={none:'Материал целиком: цвет, микрорельеф, отражения и тени.',wire:'Треугольники показывают плотность геометрии и границы отдельных поверхностей.',normals:'Цвет кодирует направление нормали поверхности относительно камеры.',uv:'Ровные квадраты — равномерная развёртка. Растянутые показывают искажение UV.',albedo:'Базовый цвет без освещения.',rough:'Канал G: светлое — шероховатость, тёмное — гладкая поверхность.',metal:'Канал B: светлое — металл, тёмное — диэлектрик.',ao:'Канал R: тёмное — окклюзия, светлое — открытая поверхность.',nmap:'RGB кодирует микрорельеф в касательной системе поверхности.',emissive:'Карта собственного свечения.',env:'Отражения окружения без цветной текстуры и карты микрорельефа.'};
-  $('#modeinfo').textContent=explanations[mode]+(MAP_OF[mode]?` Карта есть у ${total-missing} из ${total} поверхностей; тёмно-серым показаны поверхности без карты.`:'');
+  const explanations = {
+    none: localize('Материал целиком: цвет, микрорельеф, отражения и тени.', 'The complete material shows color, fine surface detail, reflections and shadows.'),
+    wire: localize('Треугольники показывают плотность геометрии и границы отдельных поверхностей.', 'Triangles reveal mesh density and the edges of individual surfaces.'),
+    normals: localize('Цвет кодирует направление нормали поверхности относительно камеры.', 'Color shows the direction of each surface normal relative to the camera.'),
+    uv: localize('Ровные квадраты — равномерная развёртка. Растянутые показывают искажение UV.', 'Even squares indicate uniform UV mapping. Stretched squares reveal distortion.'),
+    albedo: localize('Базовый цвет без освещения.', 'Base color without lighting.'),
+    rough: localize('Канал G: светлое — шероховатость, тёмное — гладкая поверхность.', 'In the green channel, rough surfaces appear light and smooth ones appear dark.'),
+    metal: localize('Канал B: светлое — металл, тёмное — диэлектрик.', 'In the blue channel, metals appear light and dielectrics appear dark.'),
+    ao: localize('Канал R: тёмное — окклюзия, светлое — открытая поверхность.', 'In the red channel, occluded areas appear dark and exposed surfaces appear light.'),
+    nmap: localize('RGB кодирует микрорельеф в касательной системе поверхности.', 'RGB values encode fine surface detail in tangent space.'),
+    emissive: localize('Карта собственного свечения.', 'The emissive map shows where the material gives off light.'),
+    env: localize('Отражения окружения без цветной текстуры и карты микрорельефа.', 'Environment reflections without the base color texture or normal map.'),
+  };
+  $('#modeinfo').textContent=explanations[mode]+(MAP_OF[mode]?localize(` Карта есть у ${total-missing} из ${total} поверхностей; тёмно-серым показаны поверхности без карты.`, ` ${total-missing} of ${total} surfaces have this map. Surfaces without it appear dark gray.`):'');
 }
 
 function toggleSkeleton(on){
@@ -871,12 +891,19 @@ let hingeTarget=0,hingePointer=false,hingeClick=false;
 // то есть размытие максимально в середине складывания и исчезает на обоих концах.
 function wipeFromFold(f){ return THREE.MathUtils.clamp(1 - 2*Math.abs(f - 0.5), 0, 1) / 2; }
 
-const poseNames={PT_Landscape:'Альбом',PT_Portrait:'Портрет',PT_Closed:'Закрыт',PT_Laptop:'Ноутбук',PT_Tent:'Домиком',PT_Durability:'Корпус'};
+const poseNames = {
+  PT_Landscape: localize('Альбом', 'Landscape'),
+  PT_Portrait: localize('Портрет', 'Portrait'),
+  PT_Closed: localize('Закрыт', 'Closed'),
+  PT_Laptop: localize('Ноутбук', 'Laptop'),
+  PT_Tent: localize('Домиком', 'Tent'),
+  PT_Durability: localize('Корпус', 'Body'),
+};
 function updatePoseUi(){
   for(const button of $('#showcase').children) button.setAttribute('aria-pressed',String(button.dataset.pose===(tourState.label||'')));
-  $('#poseStatus').textContent=tourState.label ? poseNames[tourState.label]+(tourState.active || Math.abs(fold-tourState.fold)>1e-5?' · переход…':'') : 'Свободное раскрытие';
+  $('#poseStatus').textContent=tourState.label ? poseNames[tourState.label]+(tourState.active || Math.abs(fold-tourState.fold)>1e-5?localize(' · переход…', ' · moving…'):'') : localize('Свободное раскрытие', 'Manual folding');
 }
-for(const [label,name] of [['','Вручную'],...Object.entries(poseNames)]){
+for(const [label,name] of [['',localize('Вручную', 'Manual')],...Object.entries(poseNames)]){
   const button=document.createElement('button');button.className='chip';button.textContent=name;button.dataset.pose=label;
   button.onclick=()=>{
     playing=autorot=false;$('#tRot').checked=false;phone.rotation.set(0,0,0);
@@ -961,12 +988,12 @@ modeBtns.get('none').setAttribute('aria-current','true');
 // Модель лежит плашмя: экран смотрит в +Y, верх экрана — в −Z.
 // Поэтому оси подписаны по детали, а не по абстрактным «спереди/сзади».
 const VIEWS = [
-  ['экран',   [0, 1, 0], [0, 0,-1]],
-  ['спинка',  [0,-1, 0], [0, 0, 1]],
-  ['торец ↑', [0, 0,-1], [0, 1, 0]],
-  ['торец ↓', [0, 0, 1], [0, 1, 0]],
-  ['торец ←', [-1,0, 0], [0, 1, 0]],
-  ['торец →', [1, 0, 0], [0, 1, 0]],
+  [localize('экран', 'screen'),   [0, 1, 0], [0, 0,-1]],
+  [localize('спинка', 'back'),  [0,-1, 0], [0, 0, 1]],
+  [localize('торец ↑', 'top ↑'), [0, 0,-1], [0, 1, 0]],
+  [localize('торец ↓', 'bottom ↓'), [0, 0, 1], [0, 1, 0]],
+  [localize('торец ←', 'left ←'), [-1,0, 0], [0, 1, 0]],
+  [localize('торец →', 'right →'), [1, 0, 0], [0, 1, 0]],
   ['¾',       [0.6, 0.72, -0.5], [0, 0,-1]],
 ];
 function viewerFrame(){
@@ -1003,7 +1030,7 @@ VIEWS.forEach(([label,v,up])=>{
   const b=document.createElement('button'); b.className='chip'; b.textContent=label;
   b.onclick=()=>viewFrom(v,up); $('#views').appendChild(b);
 });
-{ const b=document.createElement('button'); b.className='chip'; b.textContent='вписать';
+{ const b=document.createElement('button'); b.className='chip'; b.textContent=localize('вписать', 'fit');
   b.onclick=()=>frameOn(phone); $('#views').appendChild(b); }
 // Полный сброс: свёрнутый телефон, фронтальный взгляд на экран,
 // все режимы разбора и входы шейдера — в исходные значения.
@@ -1111,7 +1138,7 @@ let lastWallpaperKey = null, lastCompositeKey = null;
 renderer.setAnimationLoop(()=>{
   const dt=clock.getDelta();
   if (!sceneReady) return;
-  $('#play').textContent=playing?'Пауза':'Раскрыть ↗';
+  $('#play').textContent=playing?localize('Пауза', 'Pause'):localize('Раскрыть ↗', 'Unfold ↗');
 
   if(explodeAmount!==explodeTarget || explodeVelocity!==0){
     const next=reduceMotion.matches?{value:explodeTarget,velocity:0}:explodeSpring.update(explodeAmount,explodeTarget,explodeVelocity,Math.min(dt,.1));
@@ -1243,11 +1270,11 @@ function selectLighting(id){
   document.body.style.setProperty('--stage-background',background);
   document.body.dataset.studioTone=preset.dark?'dark':'light';
   for(const button of document.querySelectorAll('[data-lighting]'))button.setAttribute('aria-pressed',String(button.dataset.lighting===id));
-  $('#lightingInfo').textContent=preset.note;
+  $('#lightingInfo').textContent=localize(preset.note, preset.noteEn);
 }
 for(const preset of lightPresets){
   const button=document.createElement('button');button.className='chip';button.dataset.lighting=preset.id;
-  button.textContent=preset.name;button.setAttribute('aria-pressed',String(preset.id==='original'));
+  button.textContent=localize(preset.name, preset.nameEn);button.setAttribute('aria-pressed',String(preset.id==='original'));
   button.onclick=()=>{selectLighting(preset.id);if(!$('#tIbl').checked){$('#tIbl').checked=true;$('#tIbl').dispatchEvent(new Event('change'));}};
   $('#lightingPresets').appendChild(button);
 }
@@ -1269,4 +1296,4 @@ $('#disassemble').onclick=()=>requestExplode(1);
 $('#assemble').onclick=()=>requestExplode(0);
 
 build().catch(e=>{ boot.hidden=true; const el=$('#err');
-  el.textContent='Ошибка сборки:\n'+(e.message || failedAsset || 'не удалось декодировать ресурс'); el.style.display='block'; console.error(e); });
+  el.textContent=localize('Ошибка сборки:\n', 'Could not build the scene.\n')+(e.message || failedAsset || localize('не удалось декодировать ресурс', 'Could not decode the asset.')); el.style.display='block'; console.error(e); });

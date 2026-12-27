@@ -6,7 +6,7 @@ const heavyFeatureSelector = [
   "[data-photo-dialog]",
   ".screenshot-media-item.is-image",
 ].join(",");
-const assetVersion = "20260911-video-first-frame-1";
+const assetVersion = "20261227-en-1";
 
 if (document.querySelector(heavyFeatureSelector)) {
   import(`/assets/js/features.js?v=${assetVersion}`).catch((error) => console.error(error));
@@ -35,12 +35,4 @@ function initLightweightPage() {
     video.replaceChildren(iframe);
     video.classList.add("is-playing");
   });
-
-  const savedLanguage = localStorage.getItem(languageKey);
-  const currentLanguage = document.querySelector("[data-page-lang]")?.dataset.pageLang || "ru";
-  const savedLanguageLink = document.querySelector(`[data-language-link][data-lang="${savedLanguage}"]`);
-
-  if (savedLanguage && savedLanguage !== currentLanguage && savedLanguageLink) {
-    location.replace(savedLanguageLink.href);
-  }
 }

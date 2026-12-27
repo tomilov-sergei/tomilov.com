@@ -1,10 +1,11 @@
+import {localize} from './language.js?v=language-1';
 import * as THREE from './vendor/build/three.module.js';
 // Port of setupMasks / StencilMasking in the saved main.built.js.
 export async function createShowcaseMasks(renderer,scene,phone){
   const response=await fetch('reference/showcase/masks.json');
-  if(!response.ok)throw new Error('Не найдена конфигурация масок');
+  if(!response.ok)throw new Error(localize('Не найдена конфигурация масок', 'Mask configuration not found'));
   const configuration=await response.json(),materials=new Set(),targets=[];
-  const meshes=names=>names.map(name=>{const mesh=phone.getObjectByName(name);if(!mesh?.isMesh)throw new Error(`Нет детали маски: ${name}`);return mesh;});
+  const meshes=names=>names.map(name=>{const mesh=phone.getObjectByName(name);if(!mesh?.isMesh)throw new Error(localize(`Нет детали маски: ${name}`, `Mask part not found — ${name}`));return mesh;});
   configuration.forEach((group,bit)=>{
     for(const mesh of meshes(group.targets)){
       const m=mesh.material;materials.add(m);targets.push(mesh);

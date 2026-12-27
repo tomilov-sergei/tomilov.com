@@ -251,7 +251,9 @@ function extractOutputText(data) {
 
 function hasPhotoTranslation(photo) {
   const translation = photo.translations?.en || {};
-  return normalizeText(translation.caption) || normalizeText(translation.alt) || normalizeText(translation.locationLabel);
+  return (!normalizeText(photo.caption) || normalizeText(translation.caption)) &&
+    (!normalizeText(photo.alt) || normalizeText(translation.alt)) &&
+    (!normalizeLocation(photo) || normalizeText(translation.locationLabel || translation.location));
 }
 
 function normalizeLocation(photo) {

@@ -10,6 +10,7 @@
 - [Личная лаборатория](https://tomilov.com/research.md): интерактивные исследования и лонгриды.
 - [Фото](https://tomilov.com/photos.md): фотолента с подписями и данными о съёмке.
 - [Что делать в Барселоне](https://tomilov.com/barcelona-guide.md): маршруты и места.
+- [Искра и остров ветров](https://tomilov.com/about/iskra.md) — помощь по игре и [политика конфиденциальности](https://tomilov.com/about/iskra/privacy.md).
 
 ## English
 
@@ -17,7 +18,13 @@
 - [About Seryozha Tomilov](https://tomilov.com/en/about.md): work, talks, and contact details.
 - [Screenshot of the Day](https://tomilov.com/en/screenshots.md): design, products, and technology.
 - [Photos](https://tomilov.com/en/photos.md): photo feed with captions and camera details.
-- [Personal lab](https://tomilov.com/en/research.md): index of experiments and long reads.
+- [All posts](https://tomilov.com/en/screenshots/posts.md) and [all photos](https://tomilov.com/en/photos/archive.md) list the complete archives.
+- [Personal lab](https://tomilov.com/en/research.md) collects experiments and long reads.
+- [What to do in Barcelona](https://tomilov.com/en/barcelona-guide.md) covers places to visit and walking routes.
+- [Speed and business](https://tomilov.com/en/research/speed-and-business.md) examines how interface speed affects users.
+- [Beauty and business](https://tomilov.com/en/research/aesthetics-and-business.md) explores aesthetics, usability and trust.
+- [iPhone Duo — Anatomy of an Object](https://tomilov.com/en/research/iphone-duo.md) explores an interactive 3D model.
+- [Iskra and the Isle of Winds](https://tomilov.com/en/about/iskra.md) has game controls, troubleshooting and the [privacy policy](https://tomilov.com/en/about/iskra/privacy.md).
 
 ## Optional
 

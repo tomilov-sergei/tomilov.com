@@ -32,7 +32,7 @@ a{color:inherit;text-decoration:none}
 .mobile-label,.mobile-name{display:none}
 .language-switcher{display:inline-flex;flex:0 0 auto;align-items:center;color:var(--muted);font-family:var(--font-mono);font-size:12px;font-weight:700;line-height:1.5}
 .path a:hover,.brand:hover,.language-switcher a:hover{color:var(--interactive-hover)}
-.path a[aria-current="page"]{color:var(--text)}
+.path a[aria-current="page"],.language-switcher a[aria-current="true"]{color:var(--text)}
 .post-breadcrumb{display:flex;gap:8px;align-items:center;padding:24px 8px 18px;color:var(--muted);font-family:var(--font-mono);font-size:12px;font-weight:700}
 .post-breadcrumb a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .eyebrow{color:var(--muted);font-family:var(--font-mono);font-size:12px;font-weight:700;line-height:1.5}
@@ -116,5 +116,13 @@ table.myths{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.5
   .a-intro{padding:40px 8px 28px}
   .a-intro h1{font-size:52px}
   .art{padding:28px 20px 56px}
+  .myths{overflow-wrap:anywhere;hyphens:auto}
+  .myths th,.myths td{padding-right:8px}
+  .myths th:last-child,.myths td:last-child{padding-right:0}
+}
+@media (max-width:369px){
+  .site-header,.path{gap:4px}
+  .path,.language-switcher{font-size:11px}
+  .a-intro h1{font-size:13vw}
 }
 @media print{.site-header,.post-breadcrumb{display:none}.paper{border:0;box-shadow:none}}

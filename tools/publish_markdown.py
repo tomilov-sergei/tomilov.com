@@ -94,7 +94,9 @@ def render(node, page_url):
         return escape(SPACE.sub(" ", node))
 
     tag, attrs = node.tag, node.attrs
-    if tag in SKIP_TAGS or SKIP_CLASSES.intersection(attrs.get("class", "").split()):
+    classes = attrs.get("class", "").split()
+    bibliography = tag == "footer" and "a-appendix" in classes
+    if (tag in SKIP_TAGS and not bibliography) or SKIP_CLASSES.intersection(classes):
         return ""
     if attrs.get("aria-hidden") == "true" or attrs.get("id") == "home-canvas-help":
         return ""

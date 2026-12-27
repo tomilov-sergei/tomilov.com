@@ -34,8 +34,9 @@ if (kind === "all" || kind === "post" || kind === "posts") {
 if (kind === "all" || kind === "photo" || kind === "photos") {
   for (const photo of photosDb.photos || []) {
     const translation = photo.translations?.en || {};
-    if (!normalizeText(photo.caption) && !normalizeText(photo.alt) && !normalizeText(locationLabel(photo))) continue;
-    if (normalizeText(translation.caption) || normalizeText(translation.alt) || normalizeText(translation.locationLabel)) continue;
+    if ((!normalizeText(photo.caption) || normalizeText(translation.caption)) &&
+        (!normalizeText(photo.alt) || normalizeText(translation.alt)) &&
+        (!normalizeText(locationLabel(photo)) || normalizeText(translation.locationLabel || translation.location))) continue;
 
     queue.push({
       kind: "photo",

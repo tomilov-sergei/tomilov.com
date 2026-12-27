@@ -1164,7 +1164,7 @@ function ensureGuidePlacePreview(card) {
   const address = normalizeText(card.querySelector(".guide-address")?.textContent);
   const imageSrc = normalizeText(card.dataset.image);
   const categories = (card.dataset.categories || "").split(/\s+/).filter(Boolean);
-  const category = categories[0] || "place";
+  const category = normalizeText(card.querySelector(".guide-category")?.textContent);
   const theme = guidePreviewTheme(categories);
   const preview = document.createElement("a");
   preview.className = "guide-place-preview";
@@ -1172,7 +1172,8 @@ function ensureGuidePlacePreview(card) {
   preview.target = "_blank";
   preview.rel = "noopener";
   preview.dataset.previewTheme = theme;
-  preview.setAttribute("aria-label", `${title}: открыть в Google Maps`);
+  const action = currentLanguage() === "en" ? "Open in Google Maps" : "открыть в Google Maps";
+  preview.setAttribute("aria-label", `${title}: ${action}`);
 
   const visual = document.createElement("div");
   visual.className = "guide-preview-visual";
@@ -1201,7 +1202,7 @@ function ensureGuidePlacePreview(card) {
 
   const subtitle = document.createElement("span");
   subtitle.className = "guide-preview-subtitle";
-  subtitle.textContent = compactText([guideCategoryLabel(category), address]);
+  subtitle.textContent = compactText([category, address]);
 
   caption.append(previewTitle, subtitle);
   preview.append(visual, caption);
@@ -1213,19 +1214,6 @@ function guidePreviewTheme(categories) {
     if (categories.includes(theme)) return theme;
   }
   return "place";
-}
-
-function guideCategoryLabel(category) {
-  const labels = {
-    bar: "Places, Bar",
-    coffee: "Places, Coffee",
-    culture: "Places, Culture",
-    food: "Places, Food",
-    shop: "Places, Shopping",
-    walk: "Places, Navigation & Traffic",
-  };
-
-  return labels[category] || "Places, Navigation & Traffic";
 }
 
 function currentLanguage() {
@@ -1251,6 +1239,8 @@ function handleLanguageClick(event, link) {
 }
 
 function applySavedLanguage() {
+  // A direct link or an in-site navigation already specifies the requested language.
+  if (location.pathname !== "/" || document.referrer.startsWith(location.origin + "/")) return;
   const saved = localStorage.getItem(storedLanguageKey);
   if (!saved || saved === currentLanguage()) return;
 
@@ -1383,7 +1373,7 @@ async function initTelegramFeed(feedElement) {
   let activeTopic = "all";
 
   try {
-    const response = await fetch("/assets/telegram/posts.json");
+    const response = await fetch(feedElement.dataset.feedSrc || "/assets/telegram/posts.json", { cache: "no-cache" });
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -1435,7 +1425,7 @@ async function initTelegramFeed(feedElement) {
 
     if (result) {
       result.textContent = lang === "en"
-        ? `${visiblePosts.length} observations`
+        ? `${visiblePosts.length} ${visiblePosts.length === 1 ? "observation" : "observations"}`
         : `${visiblePosts.length} наблюдений`;
     }
   }
@@ -1747,6 +1737,7 @@ function appendRichText(container, post, lang) {
 
 function getPostRichContent(post, lang) {
   if (!post.richContent?.blocks) return null;
+  if (lang === "en" && post.translations?.en?.richContent?.blocks) return post.translations.en.richContent;
   if (lang === "en" && normalizeText(post.translations?.en?.text)) return null;
   return post.richContent;
 }
@@ -2018,7 +2009,7 @@ async function initPhotoFeed(feedElement) {
   const hasStaticFeed = feedElement.hasAttribute("data-static-photo-feed");
 
   try {
-    const response = await fetch("/assets/photos/photos.json", { cache: "no-store" });
+    const response = await fetch(feedElement.dataset.feedSrc || "/assets/photos/photos.json", { cache: "no-store" });
 
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
@@ -2232,8 +2223,26 @@ function getPhotoFeedPreviewUrl(photo, edge, extension = "jpg") {
   return `/assets/photos/feed/${id}-${edge}.${extension}`;
 }
 
-function createPhotoInfo(photo, lang) {
+function photoTechnical(photo, lang) {
   const technical = photo.technical || {};
+  if (lang !== "en") return technical;
+  const localize = (value) => {
+    if (value === ui.ru.filmCamera) return ui.en.filmCamera;
+    if (value === ui.ru.filmPhoto) return ui.en.filmPhoto;
+    if (value === "Камера") return "Camera";
+    return typeof value === "string" ? value.replace(/(\d),(?=\d)/g, "$1.") : value;
+  };
+  return {
+    ...technical,
+    cameraLine: localize(technical.cameraLine),
+    lensLine: localize(technical.lensLine),
+    summary: localize(technical.summary),
+    settings: (technical.settings || []).map((item) => ({ ...item, value: localize(item.value) })),
+  };
+}
+
+function createPhotoInfo(photo, lang) {
+  const technical = photoTechnical(photo, lang);
   const wrapper = document.createElement("div");
   wrapper.className = "photo-info";
 
@@ -2254,7 +2263,7 @@ function createPhotoInfo(photo, lang) {
   body.append(lens);
 
   const summary = document.createElement("p");
-  summary.textContent = technical.summary || compactText([formatDimensions(photo), formatFileSize(photo.size)]);
+  summary.textContent = technical.summary || compactText([formatDimensions(photo), formatFileSize(photo.size, lang)]);
   body.append(summary);
 
   const locationLabel = photoLocation(photo, lang);
@@ -2617,7 +2626,7 @@ function setActualSize(value) {
 }
 
 function makePhotoCaption(photo, lang) {
-  const technical = photo.technical || {};
+  const technical = photoTechnical(photo, lang);
 
   return compactText([
     technical.cameraLine,
@@ -2663,9 +2672,12 @@ function formatDimensions(photo) {
   return photo.width && photo.height ? `${photo.width} × ${photo.height}` : "";
 }
 
-function formatFileSize(value) {
+function formatFileSize(value, lang) {
   if (!value) return "";
-  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  if (value >= 1024 * 1024) {
+    const size = `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    return lang === "en" ? size : size.replace(".", ",");
+  }
   if (value >= 1024) return `${Math.round(value / 1024)} KB`;
   return `${value} B`;
 }

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>How speed shapes perception and business outcomes — Seryozha Tomilov</title>
+<meta name="description" content="What data from 2009 to 2026 tell us about interface speed, Core Web Vitals, perceived wait times, and business metrics, with primary sources and caveats.">
+<link rel="canonical" href="https://tomilov.com/en/research/speed-and-business/">
+<link rel="alternate" hreflang="ru" href="https://tomilov.com/research/speed-and-business/">
+<link rel="alternate" hreflang="en" href="https://tomilov.com/en/research/speed-and-business/">
+<link rel="alternate" hreflang="x-default" href="https://tomilov.com/research/speed-and-business/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How speed shapes perception and business outcomes">
+<meta property="og:description" content="Speed is linked to user behavior and revenue, but the famous figures about it age faster than the interfaces themselves.">
+<meta property="og:url" content="https://tomilov.com/en/research/speed-and-business/">
+<meta property="article:author" content="Sergei Tomilov">
+<meta property="article:published_time" content="2026-08-14">
+<meta property="article:modified_time" content="2026-08-14">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="How speed shapes perception and business outcomes">
+<meta name="twitter:description" content="Core Web Vitals, A/B tests, perceived wait times, and a collection of performance myths, with sources and caveats.">
+<link rel="icon" href="/assets/favicon.png?v=20261004-circle-32">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Lora:ital,wght@0,600;1,600&family=Manrope:wght@800&display=swap">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Report","headline":"How speed shapes perception and business outcomes","description":"What data from 2009 to 2026 tell us about interface speed, Core Web Vitals, perceived wait times, and business metrics, with primary sources and caveats.","url":"https://tomilov.com/en/research/speed-and-business/","datePublished":"2026-08-14","dateModified":"2026-08-14","inLanguage":"en","author":{"@type":"Person","name":"Sergei Tomilov","url":"https://tomilov.com/en/about/"},"publisher":{"@type":"Person","name":"Sergei Tomilov","url":"https://tomilov.com/en/"},"isPartOf":{"@type":"CollectionPage","name":"Laboratory","url":"https://tomilov.com/en/research/"},"about":["interface speed","Core Web Vitals","perceived performance","conversion"]}</script>
+<link rel="stylesheet" href="/research/speed-and-business/article.css?v=2">
+</head>
+<body>
+<main class="page">
+  <header class="site-header" aria-label="Navigation">
+    <a class="brand" href="/en/">SS/84</a>
+    <nav class="path" aria-label="Sections">
+      <a href="/en/screenshots/">Blog</a>
+      <a href="/en/photos/">Photos</a>
+      <a href="/en/places/">Places</a>
+      <a href="/en/research/" aria-current="page"><span class="desktop-label">Laboratory</span><span class="mobile-label">Lab.</span></a>
+      <a href="/en/about/"><span class="desktop-name">Seryozha Tomilov</span><span class="mobile-name">about</span></a>
+    </nav>
+    <nav class="language-switcher" aria-label="Language"><a href="/research/speed-and-business/" lang="ru" hreflang="ru" data-language-link data-lang="ru">рус</a><span aria-hidden="true">/</span><a href="/en/research/speed-and-business/" lang="en" hreflang="en" data-language-link data-lang="en" aria-current="true">eng</a></nav>
+  </header>
+
+  <nav class="post-breadcrumb" aria-label="Breadcrumbs">
+    <a href="/en/research/">Laboratory</a><span aria-hidden="true">/</span><span>Speed × business</span>
+  </nav>
+
+  <header class="a-intro">
+    <p class="eyebrow">Research · UX for developers · Data from 2009–2026</p>
+    <h1>How speed shapes perception and business outcomes</h1>
+    <p class="stand">Speed is linked to user behavior and revenue, but the famous figures about it age faster than the interfaces themselves. You can read straight through and find <strong>all the sources, dates, and caveats in the margins</strong>.</p>
+    <p class="byline"><span>Sergei Tomilov</span><span>August 14, 2026</span><span>12 min</span><span>14 notes</span></p>
+  </header>
+
+  <article class="paper">
+    <div class="art">
+      <div class="row">
+        <p>In 2006, Amazon engineer Greg Linden told a story the industry still loves to repeat. Slow a page down by a hundred milliseconds and you lose one percent of your revenue<sup class="ref">1</sup>. That figure is nearly twenty years old, and it’s still on the conference circuit, usually right next to a slide titled “Why we need a performance budget.”</p>
+        <div class="notes">
+          <aside><b>In brief</b><br>−0.1 s ↔ <strong>+8.4%</strong> in conversions (Deloitte, 2020) · Best A/B test result <strong>+33.13%</strong> (Rakuten, 2022) · 2026 thresholds of 2.5 s for LCP, 200 ms for INP, and 0.1 for CLS</aside>
+          <aside><b>1</b> Greg Linden’s blog, 2006. An account of Amazon’s internal experiments. Amazon never published the raw data, and there’s no recent replication.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <p>Speed still matters. We just need to be more careful when we talk about it. Every figure needs a method, a year, and a clear sense of where it applies. Let’s stick to what we can check.</p>
+      </div>
+
+      <p class="k">01 · What we know for sure</p>
+      <div class="row"><h2>A correlation across 30 million sessions and three experiments</h2></div>
+      <div class="row">
+        <p>The largest recent study, “Milliseconds Make Millions,” covered 37 brands and more than 30 million mobile sessions in Europe and the US<sup class="ref">2</sup>. A tenth of a second of improvement in site speed correlated with an <strong>8.4%</strong> rise in retail conversion rates, a <strong>9.2%</strong> rise in average order value, and a <strong>10.1%</strong> rise in travel conversion rates. The word “correlated” matters here. Researchers analyzed naturally occurring improvements in the field. They didn’t randomly assign visitors to faster or slower sites.</p>
+        <div class="notes">
+          <aside><b>2</b> Deloitte Digital, “Milliseconds Make Millions,” 2020. Google commissioned the study. Confidence levels varied by industry from 90% to 95%. A correlation offers no guarantee that every product will see the same gains.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <p>Experiments that managed to isolate the effect of speed tell a similar story<sup class="ref">3</sup>.</p>
+        <div class="notes">
+          <aside><b>3</b> web.dev, 2021–2023. Publication bias matters. We see the cases selected for publication, and the unsuccessful experiments stay out of sight. Large relative gains can also reflect a poor starting point.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <figure class="fig">
+          <div class="mrow"><span class="n">+8%</span><p><strong>Vodafone Italy · Sales.</strong> In a controlled A/B test, two pages looked identical, but one had a 31% better LCP. web.dev, 2021.</p></div>
+          <div class="mrow"><span class="n">+33.13%</span><p><strong>Rakuten 24 · Conversion rate.</strong> A month-long test split traffic 50/50. Revenue per visitor rose 53.37%. web.dev, 2022.</p></div>
+          <div class="mrow"><span class="n">+7%</span><p><strong>redBus · Sales.</strong> A before-and-after comparison found that INP dropped from roughly 870–900 ms to 350–370 ms in one user flow. web.dev, 2023.</p></div>
+          <figcaption>Figure 1. Case studies that isolated the effect of speed. Each tracked different metrics. You can’t directly compare conversion rates, sales, and revenue per visitor.</figcaption>
+        </figure>
+      </div>
+
+      <p class="k">02 · Thresholds for 2026</p>
+      <div class="row"><h2>Three metrics and one percentile</h2></div>
+      <div class="row">
+        <p>Engineers now talk about speed in terms of Core Web Vitals<sup class="ref">4</sup>. All three metrics use the 75th percentile of real users’ experiences. In the latest figures, fewer than half of mobile sites meet the “good” threshold for all three<sup class="ref">5</sup>.</p>
+        <div class="notes">
+          <aside><b>4</b> web.dev/vitals, checked August 14, 2026. INP replaced FID on March 12, 2024, extending the measure of responsiveness from the first interaction to the entire session.</aside>
+          <aside><b>5</b> The 2025 Web Almanac (HTTP Archive) found that 48% of mobile sites had “good” Core Web Vitals. The 200 ms threshold balances human perception with what real devices can achieve.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <figure class="fig">
+          <dl>
+            <div class="dlrow"><dt>LCP</dt><span class="th">≤ 2.5 s</span><dd>when the main content most likely appeared on screen</dd></div>
+            <div class="dlrow"><dt>INP</dt><span class="th">≤ 200 ms</span><dd>how quickly the page responds to interactions throughout a session</dd></div>
+            <div class="dlrow"><dt>CLS</dt><span class="th">≤ 0.1</span><dd>how much visible content shifts unexpectedly</dd></div>
+          </dl>
+          <figcaption>Figure 2. The “good” thresholds at the 75th percentile. Getting all three into the green is a solid engineering goal, though revenue may stay flat.</figcaption>
+        </figure>
+      </div>
+
+      <p class="k">03 · Three perspectives</p>
+      <div class="row"><h2>Perception, engineering, business</h2></div>
+      <div class="row">
+        <p><strong>Perception</strong> asks how a delay feels. The classic benchmarks are 0.1, 1, and 10 seconds. A tenth of a second feels instant, a second keeps your train of thought intact, and ten seconds is about as long as you can stay focused on the wait<sup class="ref">6</sup>. <strong>Engineering</strong> asks what most people actually experience. For that you need field measurements, a date, and a percentile. <strong>Business</strong> asks whether the speed improvement pays off for this particular product. Only your own experiment can answer that.</p>
+        <div class="notes">
+          <aside><b>6</b> Nielsen Norman Group, “Response Times: The 3 Important Limits,” and the RAIL model (web.dev). Responses within 100 ms feel immediate. After one second, attention starts to drift.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <p>A practical rule of thumb is to keep the 100 ms perception benchmark separate from your LCP target and to resist turning an industry correlation into an ROI forecast. Each perspective has its own question and its own way to measure the answer.</p>
+      </div>
+
+      <p class="k">04 · Perceived speed</p>
+      <div class="row"><h2>How fast does it feel?</h2></div>
+      <div class="row">
+        <p>Some of what makes an interface feel fast happens in your head. An <strong>optimistic interface</strong> shows the expected result before the server replies and rolls it back if something goes wrong<sup class="ref">7</sup>. This works well for frequent actions that are easy to undo. Using it by default for payments or irreversible operations can be risky.</p>
+        <div class="notes">
+          <aside><b>7</b> react.dev/useOptimistic, checked August 14, 2026. React now supports the pattern directly in its API.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <p><strong>Skeleton screens have their limits.</strong> In a test with 136 participants, a skeleton screen lost to a spinner on every measure. A later academic study found some results pointing the other way, though none of the differences were statistically significant<sup class="ref">8</sup>. The honest answer is a little dull. Test your own interface, vary the wait time, and account for how familiar users are with it.</p>
+        <div class="notes">
+          <aside><b>8</b> Viget, 2017 (136 participants), and ECCE ’18 (ACM). The conflicting findings are a result in themselves. There’s no universal answer.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <p><strong>Animation can make time seem to pass faster.</strong> A progress bar with a backward-moving pattern that slowed down felt about 11% faster than a standard bar, even though the wait was just as long<sup class="ref">9</sup>. <strong>Preloading can save actual milliseconds.</strong> Each 0.1 s improvement in search speed was associated with a 0.5% increase in additions to the cart<sup class="ref">10</sup>.</p>
+        <div class="notes">
+          <aside><b>9</b> “Faster Progress Bars,” CHI 2010 (ACM). The lab study measured perceived duration. It didn’t track business outcomes.</aside>
+          <aside><b>10</b> The eBay case study in Deloitte’s 2020 report. The link comes from observational data.</aside>
+        </div>
+      </div>
+
+      <p class="k">05 · Patience</p>
+      <div class="row"><h2>How long will people wait?</h2></div>
+      <div class="row">
+        <p>In field data, 53% of mobile visits ended when a page took longer than three seconds to load<sup class="ref">11</sup>. People sound more patient in surveys. On average, they say they’ll wait about eight seconds, and 48% say they’ll simply move on to the next search result if a page is slow<sup class="ref">12</sup>. The years, samples, and definitions of waiting differ, so a direct comparison would be misleading. Field data and self-reports measure different things. Use each for the question it can answer.</p>
+        <div class="notes">
+          <aside><b>11</b> Think with Google, “Mobile Page Speed Benchmarks,” 2017. Data from 2016.</aside>
+          <aside><b>12</b> OnePoll for Forbes Advisor, 2024. Self-reported answers from 2,000 US adults.</aside>
+        </div>
+      </div>
+
+      <p class="k">06 · Hall of fame</p>
+      <div class="row"><h2>Outdated figures and what to use instead</h2></div>
+      <div class="row">
+        <figure class="fig">
+          <table class="myths">
+            <thead><tr><th>The conference slide</th><th>Where it came from</th><th>What to use in 2026</th></tr></thead>
+            <tbody>
+              <tr><td><s>Amazon lost 1% in revenue per extra 100 ms</s></td><td>An internal experiment recounted in 2006.</td><td><span class="ok">Deloitte (2020)</span> and Akamai (2017). Akamai linked an extra 100 ms to a drop of up to 7% in conversion rates in observational data<sup class="ref">13</sup>.</td></tr>
+              <tr><td><s>Google lost 20% of traffic with an extra 500 ms</s></td><td>A 2006 experiment changed both page speed and the number of results.</td><td><span class="ok">Google’s 2009 delay experiment.</span> An extra 400 ms led to 0.59% fewer searches per user. Some of the effect lingered<sup class="ref">14</sup>.</td></tr>
+              <tr><td><s>Bing lost 4.3% in revenue with an extra 2 s</s></td><td>A controlled experiment presented at Velocity 2009.</td><td>Historical evidence that search is sensitive to delays. The size of the effect will vary.</td></tr>
+              <tr><td><s>“40% give up after 3 seconds”</s></td><td>Akamai/Gomez, around 2009.</td><td><span class="ok">Google (2016).</span> Users abandoned 53% of mobile visits when pages took over 3 s to load. That figure is showing its age too.</td></tr>
+            </tbody>
+          </table>
+          <figcaption>Figure 3. Check the original source and date before you put a number in a presentation.</figcaption>
+        </figure>
+        <div class="notes">
+          <aside><b>13</b> Akamai Online Retail Performance Report, 2017. An observational study of the industry.</aside>
+          <aside><b>14</b> “Speed Matters for Google Web Search,” 2009 (PDF). In this experiment, Google deliberately added delays of 100–400 ms.</aside>
+        </div>
+      </div>
+      <div class="row">
+        <blockquote class="pull"><p>The slowest thing in web performance is getting people to update their slides. In 2026, the numbers from 2006 are still touring the conference circuit.</p></blockquote>
+      </div>
+
+    </div>
+  </article>
+
+  <footer class="a-appendix">
+    <p class="eyebrow">Appendix · Checked August 14, 2026</p>
+    <h2>Primary sources</h2>
+    <ol class="bib">
+          <li><a href="https://glinden.blogspot.com/2006/11/marissa-mayer-at-web-20.html" target="_blank" rel="noopener"><b>Marissa Mayer at Web 2.0 — Greg Linden ↗</b><span>An account of the early experiments at Amazon and Google.</span><small>Blog · 2006 · note 1</small></a></li>
+          <li><a href="https://www.deloitte.com/ie/en/services/consulting/research/milliseconds-make-millions.html" target="_blank" rel="noopener"><b>Milliseconds Make Millions — Deloitte Digital ↗</b><span>37 brands, over 30 million sessions, and the eBay case study.</span><small>2020 · Commissioned by Google · notes 2, 10</small></a></li>
+          <li><a href="https://www.thinkwithgoogle.com/_qs/documents/9382/Milliseconds_Make_Millions_report.pdf" target="_blank" rel="noopener"><b>Full Milliseconds Make Millions report ↗</b><span>Methodology and confidence levels.</span><small>PDF · 2020</small></a></li>
+          <li><a href="https://web.dev/case-studies/vodafone" target="_blank" rel="noopener"><b>Vodafone: 31% better LCP, 8% more sales ↗</b><span>A controlled A/B test with a 50/50 traffic split.</span><small>web.dev · 2021 · figure 1</small></a></li>
+          <li><a href="https://web.dev/case-studies/rakuten" target="_blank" rel="noopener"><b>Rakuten 24 and Core Web Vitals ↗</b><span>A 33.13% rise in conversion rate and a 53.37% rise in revenue per visitor.</span><small>web.dev · 2022 · figure 1</small></a></li>
+          <li><a href="https://web.dev/case-studies/redbus-inp" target="_blank" rel="noopener"><b>How redBus improved INP ↗</b><span>Faster interactions and a 7% increase in sales.</span><small>web.dev · 2023 · figure 1</small></a></li>
+          <li><a href="https://web.dev/articles/vitals" target="_blank" rel="noopener"><b>Web Vitals ↗</b><span>The current set of metrics and thresholds.</span><small>web.dev · checked August 14, 2026 · note 4</small></a></li>
+          <li><a href="https://web.dev/articles/defining-core-web-vitals-thresholds" target="_blank" rel="noopener"><b>Defining the Core Web Vitals thresholds ↗</b><span>How the team chose the thresholds.</span><small>web.dev · 2025 · note 5</small></a></li>
+          <li><a href="https://almanac.httparchive.org/en/2025/performance" target="_blank" rel="noopener"><b>Web Almanac 2025 · Performance ↗</b><span>48% of mobile sites had “good” Core Web Vitals.</span><small>HTTP Archive · 2025 · note 5</small></a></li>
+          <li><a href="https://www.nngroup.com/articles/response-times-3-important-limits/" target="_blank" rel="noopener"><b>Response Times: The 3 Important Limits ↗</b><span>The 0.1, 1, and 10 second benchmarks.</span><small>NN/g · note 6</small></a></li>
+          <li><a href="https://web.dev/articles/rail" target="_blank" rel="noopener"><b>The RAIL model ↗</b><span>A model of speed from the user’s perspective.</span><small>web.dev · 2020 · note 6</small></a></li>
+          <li><a href="https://react.dev/reference/react/useOptimistic" target="_blank" rel="noopener"><b>useOptimistic — React ↗</b><span>Optimistic updates and rollbacks.</span><small>react.dev · checked August 14, 2026 · note 7</small></a></li>
+          <li><a href="https://www.viget.com/articles/a-bone-to-pick-with-skeleton-screens" target="_blank" rel="noopener"><b>A Bone to Pick with Skeleton Screens ↗</b><span>A spinner beat a skeleton screen in a study of 136 participants.</span><small>Viget · 2017 · note 8</small></a></li>
+          <li><a href="https://dl.acm.org/doi/10.1145/3232078.3232086" target="_blank" rel="noopener"><b>The Effect of Skeleton Screens — ECCE ’18 ↗</b><span>Some results pointed the other way. The differences were statistically insignificant.</span><small>ACM · 2018 · note 8</small></a></li>
+          <li><a href="https://dl.acm.org/doi/10.1145/1753326.1753556" target="_blank" rel="noopener"><b>Faster Progress Bars — CHI ’10 ↗</b><span>How visual techniques affect perceived duration.</span><small>ACM · 2010 · note 9</small></a></li>
+          <li><a href="https://www.thinkwithgoogle.com/_qs/documents/57/mobile-page-speed-new-industry-benchmarks.pdf" target="_blank" rel="noopener"><b>Mobile Page Speed Benchmarks ↗</b><span>The source of the 53% figure.</span><small>Think with Google · 2017 · note 11</small></a></li>
+          <li><a href="https://searchengineland.com/people-wait-website-load-2024-stat-445223" target="_blank" rel="noopener"><b>How long will people wait in 2024? ↗</b><span>The OnePoll survey for Forbes Advisor.</span><small>SEL · 2024 · note 12</small></a></li>
+          <li><a href="https://www.ir.akamai.com/node/12716" target="_blank" rel="noopener"><b>Akamai Online Retail Performance Report ↗</b><span>An extra 100 ms was associated with a drop of up to 7% in conversion rates.</span><small>Akamai · 2017 · note 13</small></a></li>
+          <li><a href="https://services.google.com/fh/files/blogs/google_delayexp.pdf" target="_blank" rel="noopener"><b>Speed Matters for Google Web Search ↗</b><span>An experiment that introduced delays of 100–400 ms.</span><small>Google · 2009 · note 14</small></a></li>
+        </ol>
+    <p class="mnote">Prepared for the talk “UX for Developers” · Sergei Tomilov, 2026. Corporate case studies are subject to publication bias. Relative improvements depend on the starting speed, audience, and metric. Links and thresholds checked August 14, 2026.</p>
+  </footer>
+</main>
+
+</body>
+</html>

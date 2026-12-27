@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 import generate_home_canvas
 import generate_photo_previews
+import english_content
 import publish_markdown
 
 
@@ -158,8 +159,8 @@ STRINGS = {
 
 
 def main():
-    posts = sorted(read_json(POSTS_JSON_PATH, {"posts": []}).get("posts", []), key=post_sort_key, reverse=True)
-    photos = sorted(read_json(PHOTOS_JSON_PATH, {"photos": []}).get("photos", []), key=photo_sort_key, reverse=True)
+    posts = sorted(english_content.read_manifest(POSTS_JSON_PATH, "posts"), key=post_sort_key, reverse=True)
+    photos = sorted(english_content.read_manifest(PHOTOS_JSON_PATH, "photos"), key=photo_sort_key, reverse=True)
     photo_ids = {str(photo.get("id", "")) for photo in photos}
 
     for lang in LANGUAGES:
@@ -176,11 +177,12 @@ def main():
             publish_markdown.write_page(photo_dir / "index.html", render_photo_page(photo, newer, older, lang))
 
         photos_archive_dir.mkdir(parents=True, exist_ok=True)
-        publish_markdown.write_page(photos_dir / "index.html", render_photos_page(photos, lang))
+        feed_source = english_content.feed_attribute(photos_dir, "photos", photos) if lang == "en" else ""
+        publish_markdown.write_page(photos_dir / "index.html", render_photos_page(photos, lang, feed_source=feed_source))
         for filter_value in PHOTO_FILTER_VALUES:
             filter_dir = photos_dir / filter_value
             filter_dir.mkdir(parents=True, exist_ok=True)
-            publish_markdown.write_page(filter_dir / "index.html", render_photos_page(photos, lang, filter_value))
+            publish_markdown.write_page(filter_dir / "index.html", render_photos_page(photos, lang, filter_value, feed_source))
         publish_markdown.write_page(photos_archive_dir / "index.html", render_photos_archive(photos, lang))
 
     SITEMAP_PATH.write_text(render_sitemap(posts, photos), encoding="utf-8")
@@ -271,7 +273,7 @@ def translated_value(item, lang, key, fallback=""):
     return clean_text(translation(item, lang).get(key)) or clean_text(item.get(key)) or fallback
 
 
-def render_photos_page(photos, lang="ru", active_filter="all"):
+def render_photos_page(photos, lang="ru", active_filter="all", feed_source=""):
     visible_photos = photos_by_technique(photos, active_filter)
     image = photo_asset_url((visible_photos or photos)[0].get("src")) if (visible_photos or photos) else f"{SITE_URL}/assets/og.png"
     page_path = photo_filter_path(active_filter)
@@ -329,7 +331,7 @@ def render_photos_page(photos, lang="ru", active_filter="all"):
 
       {render_photo_filters(photos, lang, active_filter)}
 
-      <section class="photo-feed" data-photo-feed data-static-photo-feed aria-live="polite">
+      <section class="photo-feed" data-photo-feed data-static-photo-feed{feed_source} aria-live="polite">
         {feed}
       </section>
 
@@ -340,7 +342,7 @@ def render_photos_page(photos, lang="ru", active_filter="all"):
     </main>
 
     {render_photo_dialog(lang)}
-    <script src="/script.js?v={asset_version()}"></script>
+    <script src="/script.js?v={script_version()}"></script>
   </body>
 </html>
 """
@@ -526,7 +528,7 @@ def render_photo_card(photo, index, lang="ru"):
 
 
 def render_photo_info(photo, lang="ru"):
-    technical = photo.get("technical") or {}
+    technical = generate_home_canvas.photo_technical(photo, lang)
     location = photo_location(photo, lang)
     settings = [item for item in technical.get("settings", []) if item.get("value")]
     location_html = f"\n              <p class=\"photo-location\">{escape_html(location)}</p>" if location else ""
@@ -542,7 +544,7 @@ def render_photo_info(photo, lang="ru"):
             </div>
             <div class="photo-info-body">
               <p>{escape_html(technical.get("lensLine") or tr(lang, "film_photo"))}</p>
-              <p>{escape_html(technical.get("summary") or compact_text([format_dimensions(photo), format_file_size(photo.get("size"))]))}</p>{location_html}
+              <p>{escape_html(technical.get("summary") or compact_text([format_dimensions(photo), format_file_size(photo.get("size"), lang)]))}</p>{location_html}
             </div>{settings_html}
           </div>"""
 
@@ -555,7 +557,7 @@ def render_photo_index_link(photo, lang="ru"):
 
 
 def render_photo_meta(photo, lang="ru"):
-    technical = photo.get("technical") or {}
+    technical = generate_home_canvas.photo_technical(photo, lang)
     location = photo_location(photo, lang)
     settings = [item for item in technical.get("settings", []) if item.get("value")]
 
@@ -569,7 +571,7 @@ def render_photo_meta(photo, lang="ru"):
     if settings:
         rows.append((tr(lang, "settings"), escape_html(" · ".join(setting_value(item) for item in settings))))
     rows.extend([
-        (tr(lang, "file"), escape_html(compact_text([format_dimensions(photo), format_file_size(photo.get("size")), photo.get("mimeType")]))),
+        (tr(lang, "file"), escape_html(compact_text([format_dimensions(photo), format_file_size(photo.get("size"), lang), photo.get("mimeType")]))),
         (tr(lang, "license"), f'<a href="{LICENSE_URL}" target="_blank" rel="license noopener">{LICENSE_NAME}</a>. {tr(lang, "license_usage")}'),
     ])
 
@@ -612,19 +614,20 @@ def photo_json_ld(photo, url, description, lang="ru"):
 def render_sitemap(posts, photos):
     latest_post = sitemap_date(posts[0].get("edited") or posts[0].get("date")) if posts else None
     latest_photo = sitemap_date(photos[0].get("uploadedAt") or photos[0].get("date")) if photos else None
-    static_urls = [
-        {"loc": localized_url("/barcelona-guide/", "ru")},
-        *[
-            {"loc": localized_url(article["path"], "ru"), "lastmod": article["lastmod"]}
-            for article in RESEARCH_ARTICLES
-        ],
-    ]
+    static_urls = []
     post_urls = []
     photo_urls = []
     for lang in LANGUAGES:
         static_urls.extend([
             {"loc": localized_url("/", lang)},
             {"loc": localized_url("/about/", lang)},
+            {"loc": localized_url("/about/iskra/", lang)},
+            {"loc": localized_url("/about/iskra/privacy/", lang)},
+            {"loc": localized_url("/barcelona-guide/", lang)},
+            *[
+                {"loc": localized_url(article["path"], lang), "lastmod": article["lastmod"] if lang == "ru" else "2026-12-27"}
+                for article in RESEARCH_ARTICLES
+            ],
             {"loc": localized_url("/screenshots/", lang)},
             {"loc": localized_url("/photos/", lang), "lastmod": latest_photo},
             {"loc": localized_url("/places/", lang)},
@@ -888,20 +891,22 @@ def photo_caption(photo, lang="ru"):
 
 
 def photo_title(photo, max_length=72, lang="ru"):
+    technical = generate_home_canvas.photo_technical(photo, lang)
     title = photo_caption(photo, lang) or compact_text([
         photo_location(photo, lang),
-        (photo.get("technical") or {}).get("cameraLine"),
+        technical.get("cameraLine"),
         format_date(photo.get("date") or photo.get("uploadedAt"), lang),
     ]) or tr(lang, "photo_from").format(date=format_date(photo.get("date") or photo.get("uploadedAt"), lang))
     return truncate(title, max_length)
 
 
 def photo_description(photo, lang="ru"):
+    technical = generate_home_canvas.photo_technical(photo, lang)
     description = compact_text([
         photo_caption(photo, lang),
         photo_location(photo, lang),
-        (photo.get("technical") or {}).get("cameraLine"),
-        (photo.get("technical") or {}).get("lensLine"),
+        technical.get("cameraLine"),
+        technical.get("lensLine"),
         format_date(photo.get("date") or photo.get("uploadedAt"), lang),
     ]) or tr(lang, "photo_by_date").format(date=format_date(photo.get("date") or photo.get("uploadedAt"), lang))
     return truncate(description, 156)
@@ -1015,12 +1020,13 @@ def format_dimensions(photo):
     return f"{photo.get('width')} × {photo.get('height')}" if photo.get("width") and photo.get("height") else ""
 
 
-def format_file_size(value):
+def format_file_size(value, lang="ru"):
     if not value:
         return ""
     value = int(value)
     if value >= 1024 * 1024:
-        return f"{value / (1024 * 1024):.1f}".replace(".", ",") + " MB"
+        size = f"{value / (1024 * 1024):.1f} MB"
+        return size if lang == "en" else size.replace(".", ",")
     if value >= 1024:
         return f"{round(value / 1024)} KB"
     return f"{value} B"
@@ -1084,10 +1090,8 @@ def guess_mime_type(value=""):
     return "image/jpeg"
 
 
-def read_json(path, fallback):
-    if not path.exists():
-        return fallback
-    return json.loads(path.read_text(encoding="utf-8"))
+def script_version():
+    return "20261227-en-1"
 
 
 def asset_version():

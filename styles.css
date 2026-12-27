@@ -2228,6 +2228,10 @@ a {
   box-shadow: var(--shadow);
 }
 
+.guide-card[hidden] {
+  display: none;
+}
+
 .guide-card-body {
   display: grid;
   gap: 10px;

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import generate_photo_previews
+import english_content
 import publish_markdown
 
 
@@ -111,8 +112,8 @@ CARD_BOUNDS = {
 
 
 def main():
-    posts = sorted(read_json(POSTS_JSON_PATH, {"posts": []}).get("posts", []), key=post_sort_key, reverse=True)
-    photos = sorted(read_json(PHOTOS_JSON_PATH, {"photos": []}).get("photos", []), key=photo_sort_key, reverse=True)
+    posts = sorted(english_content.read_manifest(POSTS_JSON_PATH, "posts"), key=post_sort_key, reverse=True)
+    photos = sorted(english_content.read_manifest(PHOTOS_JSON_PATH, "photos"), key=photo_sort_key, reverse=True)
     geometry, items = build_layout(posts, photos)
 
     for lang, path in HOME_PATHS.items():
@@ -469,6 +470,24 @@ def post_media(post):
     return values
 
 
+def photo_technical(photo, lang):
+    technical = photo.get("technical") or {}
+    if lang != "en":
+        return technical
+    labels = {"Камера": "Camera", "Leica M6 — плёнка": "Leica M6 — film", "Плёночная фотография": "Film photograph"}
+
+    def localize(value):
+        if not isinstance(value, str):
+            return value
+        return re.sub(r"(?<=\d),(?=\d)", ".", labels.get(value, value))
+
+    result = dict(technical)
+    for key in ("cameraLine", "lensLine", "summary"):
+        result[key] = localize(technical.get(key))
+    result["settings"] = [{**item, "value": localize(item.get("value"))} for item in technical.get("settings", [])]
+    return result
+
+
 def photo_title(photo, lang):
     caption = ""
     if lang == "en":
@@ -476,9 +495,11 @@ def photo_title(photo, lang):
     caption = caption or str(photo.get("caption") or "").strip()
     if caption:
         return caption
-    technical = photo.get("technical") or {}
+    technical = photo_technical(photo, lang)
     location = photo.get("location") or {}
-    values = [technical.get("cameraLine"), technical.get("lensLine"), location.get("label") or location.get("name")]
+    translated = translation(photo, lang)
+    place = translated.get("locationLabel") or translated.get("location") or location.get("label") or location.get("name")
+    values = [technical.get("cameraLine"), technical.get("lensLine"), place]
     values = [clean_text(value) for value in values if clean_text(value)]
     if values:
         return " · ".join(values)
@@ -539,12 +560,6 @@ def noise(value, salt):
         result ^= ord(char)
         result = (result * 16777619) & 0xFFFFFFFF
     return (result % 10000) / 10000
-
-
-def read_json(path, fallback):
-    if not path.exists():
-        return fallback
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def clean_text(value):

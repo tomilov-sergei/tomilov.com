@@ -1,9 +1,10 @@
+import {localize} from './language.js?v=language-1';
 import * as THREE from './vendor/build/three.module.js';
 import {tourLabels, tourState, sampleTour, mergeVariant} from './showcase-state.js';
 
 export async function createScreenTour(screens) {
   const response = await fetch('reference/MBakxdQZGJCEMAv.json');
-  if (!response.ok) throw new Error('Не найдены варианты экранов');
+  if (!response.ok) throw new Error(localize('Не найдены варианты экранов', 'Screen variants not found'));
   const variants = await response.json();
   // Multiple blocks can contribute properties to the same state/material.
   const states = tourLabels.map(label=>mergeVariant(variants,label));
@@ -19,7 +20,7 @@ export async function createScreenTour(screens) {
 // render target per animated material so debug views see the same live map.
 export async function createAoTour({renderer, phone, definitions, states}) {
   const response = await fetch('reference/ao/index.json');
-  if (!response.ok) throw new Error('Не найден индекс AO-карт');
+  if (!response.ok) throw new Error(localize('Не найден индекс AO-карт', 'AO map index not found'));
   const assets = await response.json();
   const loader = new THREE.TextureLoader();
   const textures = new Map(await Promise.all(assets.map(async asset => {
@@ -41,14 +42,14 @@ export async function createAoTour({renderer, phone, definitions, states}) {
     const values = states.map(state => ({...base, ...state[`${material.name}:AoMap`]}));
     const maps = values.map(value => {
       const texture = textures.get(value.aoMap);
-      if (!texture) throw new Error(`Не найдена AO-карта ${value.aoMap}`);
+      if (!texture) throw new Error(localize(`Не найдена AO-карта ${value.aoMap}`, `AO map not found — ${value.aoMap}`));
       return texture;
     });
     const animated = maps.some(map => map !== maps[0]);
     let target = null;
     if (animated) {
       if (maps.some(map => map.channel !== maps[0].channel))
-        throw new Error(`Разные UV-каналы AO: ${material.name}`);
+        throw new Error(localize(`Разные UV-каналы AO: ${material.name}`, `Mismatched AO UV channels for ${material.name}`));
       target = new THREE.WebGLRenderTarget(
         Math.max(...maps.map(map => map.image.width)),
         Math.max(...maps.map(map => map.image.height)), {
