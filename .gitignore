@@ -20,3 +20,6 @@ assets/canvas/* [2-9]*.json
 # Local-only editorial drafts that must never enter the deploy archive or Git.
 .research-private/
 **/typology_listeners_v*.html
+
+# Reproducible Telegram WebP derivatives, kept in shared storage like the guide.
+assets/tg-previews/

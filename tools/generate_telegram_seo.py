@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import hashlib
 import json
 import re
 import shutil
@@ -25,7 +26,8 @@ EN_FEED_PATH = ROOT_DIR / "en/feed.xml"
 SCREENSHOTS_FEED_PATH = SCREENSHOTS_DIR / "feed.xml"
 EN_SCREENSHOTS_FEED_PATH = EN_SCREENSHOTS_DIR / "feed.xml"
 DISPLAY_TZ = ZoneInfo("Europe/Moscow")
-COLLECTION_STYLES_VERSION = "20260813-research-1"
+FEED_PAGE_SIZE = 12
+COLLECTION_ASSET_VERSION = "20261227-static-1"
 
 
 def main():
@@ -56,8 +58,8 @@ def main():
 
         posts_index_dir.mkdir(parents=True, exist_ok=True)
         publish_markdown.write_page(posts_index_dir / "index.html", render_posts_index(posts, lang))
-        feed_source = english_content.feed_attribute(screenshots_dir, "posts", posts) if lang == "en" else ""
-        publish_markdown.write_page(screenshots_dir / "index.html", render_screenshots_page(posts, lang, feed_source))
+        version = write_feed_data(screenshots_dir, posts, lang)
+        publish_markdown.write_page(screenshots_dir / "index.html", render_screenshots_page(posts, lang, version))
 
     SITEMAP_PATH.write_text(shared.render_sitemap(posts, photos), encoding="utf-8")
     FEED_PATH.write_text(render_main_feed(posts, photos, "ru"), encoding="utf-8")
@@ -116,7 +118,66 @@ def collection_description(lang):
     return "Личная обсерватория цифровых продуктов и визуальной культуры: наблюдения об интерфейсах, технологиях, брендах и красивых вещах."
 
 
-def render_screenshots_page(posts, lang="ru", feed_source=""):
+def search_text(post, lang):
+    # Rich messages already carry a flattened copy of their text. Include link
+    # targets as well, even when their visible label is completely different.
+    text = shared.post_text(post, lang)
+    entities = shared.post_entities(post, lang)
+    values = [text]
+    for entity in entities:
+        label = shared.clean_text(entity.get("text"))
+        if label and label not in text:
+            values.append(label)
+        if entity.get("href"):
+            values.append(entity["href"])
+    rich = post_rich_content(post, lang)
+    if rich:
+        def collect(node):
+            if isinstance(node, dict):
+                if node.get("url"):
+                    values.append(node["url"])
+                for key, child in node.items():
+                    if key != "media":
+                        collect(child)
+            elif isinstance(node, list):
+                for child in node:
+                    collect(child)
+        collect(rich)
+        if not text:
+            values.append(publish_markdown.Page(render_rich_message(rich, post, lang)).root.text())
+    return shared.clean_text(" ".join(values)).lower()
+
+
+def write_feed_data(directory, posts, lang):
+    # Ordinals refer to one exact ordering and rendering of the collection.
+    # Include the static first page in the fingerprint so edits there count too.
+    target = directory / "feed"
+    target.mkdir(exist_ok=True)
+    cards = [render_feed_post(post, lang) for post in posts]
+    search = [search_text(post, lang) for post in posts]
+    topics = [generate_home_canvas.classify_post(post) for post in posts]
+
+    def compact(data):
+        return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+    content = compact([lang, FEED_PAGE_SIZE, cards, search, topics])
+    version = hashlib.sha256(content.encode()).hexdigest()[:16]
+
+    def write(part, items):
+        payload = compact({"version": version, "part": part, "items": items})
+        publish_markdown.write_changed(target / f"{part}.json", payload)
+
+    write("search", search)
+    write("topics", topics)
+    for start in range(FEED_PAGE_SIZE, len(cards), FEED_PAGE_SIZE):
+        write(str(start // FEED_PAGE_SIZE), cards[start:start + FEED_PAGE_SIZE])
+    for path in target.glob("*.json"):
+        if re.fullmatch(r"[1-9][0-9]*", path.stem) and int(path.stem) * FEED_PAGE_SIZE >= len(cards):
+            path.unlink()
+    return version
+
+
+def render_screenshots_page(posts, lang="ru", feed_version=""):
     page_path = "/screenshots/"
     description = collection_description(lang)
     intro = (
@@ -127,7 +188,7 @@ def render_screenshots_page(posts, lang="ru", feed_source=""):
     search_label = "Search the collection" if lang == "en" else "Поиск по коллекции"
     search_placeholder = "interface, brand, AI…" if lang == "en" else "интерфейс, бренд, AI…"
     telegram_label = "Telegram channel" if lang == "en" else "Канал в Телеграме"
-    feed = "\n        ".join(render_feed_post(post, lang) for post in posts[:12])
+    feed = "\n        ".join(render_feed_post(post, lang) for post in posts[:FEED_PAGE_SIZE])
 
     return f"""<!doctype html>
 <html lang="{shared.tr(lang, 'html_lang')}">
@@ -152,7 +213,7 @@ def render_screenshots_page(posts, lang="ru", feed_source=""):
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Lora:wght@600&family=Manrope:wght@800&display=swap">
-    <link rel="stylesheet" href="/styles.css?v={COLLECTION_STYLES_VERSION}">
+    <link rel="stylesheet" href="/styles.css?v={COLLECTION_ASSET_VERSION}">
   </head>
   <body>
     <main class="page screenshots-page" data-page-lang="{lang}">
@@ -177,7 +238,7 @@ def render_screenshots_page(posts, lang="ru", feed_source=""):
         <p class="collection-result" data-post-result aria-live="polite"></p>
       </section>
 
-      <section class="screenshot-feed" data-telegram-feed data-static-post-feed{feed_source} aria-live="polite">
+      <section class="screenshot-feed" data-telegram-feed data-static-post-feed data-feed-version="{feed_version}" data-post-count="{len(posts)}" aria-live="polite">
         {feed}
       </section>
 
@@ -185,7 +246,7 @@ def render_screenshots_page(posts, lang="ru", feed_source=""):
         <button class="button load-more" type="button" data-load-more hidden>{'Load more' if lang == 'en' else 'Показать ещё'}</button>
       </div>
     </main>
-    <script src="/script.js?v={shared.script_version()}"></script>
+    <script src="/script.js?v={COLLECTION_ASSET_VERSION}"></script>
   </body>
 </html>
 """
@@ -206,26 +267,33 @@ def render_topic_filters(lang):
 
 def render_feed_post(post, lang="ru"):
     rich_content = post_rich_content(post, lang)
+    items = post.get("media") or []
+    classes = "screenshot-post"
+    if not rich_content and len(items) == 1 and items[0].get("type") in {"photo", "sticker"}:
+        width, height = int(items[0].get("width") or 0), int(items[0].get("height") or 0)
+        if height > width > 0:
+            classes += " has-single-portrait"
     media = (
-        f"        {render_media(post.get('media') or [], post, lang, eager_first=False)}\n"
-        if post.get("media") and not rich_content
+        f"        {render_media(items, post, lang, eager_first=False, feed=True)}\n"
+        if items and not rich_content
         else ""
     )
     text_value = shared.post_text(post, lang)
     title = post_title(post, 140, lang)
     text = (
-        f'          {render_rich_message(rich_content, post, lang)}\n'
+        f'          {render_rich_message(rich_content, post, lang, feed=True)}\n'
         if rich_content
         else f'          <div class="screenshot-text">{render_rich_text(post, lang)}</div>\n' if text_value else ""
     )
     reactions = f"\n            {render_reactions(post.get('reactions') or [])}" if post.get("reactions") else ""
     topic = generate_home_canvas.classify_post(post)
 
-    return f"""<article class="screenshot-post" id="post-{shared.escape_attr(post.get('id'))}" data-post-topic="{topic}">
+    return f"""<article class="{classes}" id="post-{shared.escape_attr(post.get('id'))}" data-post-topic="{topic}">
 {media}        <div class="screenshot-body">
-          <h2 class="post-title"><a href="{shared.localized_path('/screenshots/' + str(post['id']) + '/', lang)}">{shared.escape_html(title)}</a></h2>
+          <h2 class="visually-hidden">{shared.escape_html(title)}</h2>
 {text}          <div class="screenshot-meta">
-            <a class="screenshot-date" href="{shared.escape_attr(post.get('telegramUrl'))}" target="_blank" rel="noopener"><time datetime="{shared.escape_attr(shared.iso_date(post.get('date')))}">{shared.escape_html(format_post_date(post, lang))}</time></a>{reactions}
+            <a class="screenshot-date" href="{shared.escape_attr(post.get('telegramUrl'))}" target="_blank" rel="noopener"><time datetime="{shared.escape_attr(shared.iso_date(post.get('date')))}">{shared.escape_html(format_post_date(post, lang))}</time></a>
+            <a class="screenshot-permalink" href="{shared.localized_path('/screenshots/' + str(post['id']) + '/', lang)}">{"Open note" if lang == "en" else "Открыть заметку"}</a>{reactions}
           </div>
         </div>
       </article>"""
@@ -389,29 +457,31 @@ def render_static_post(post, lang="ru"):
       </article>"""
 
 
-def render_media(items, post, lang="ru", eager_first=True):
+def render_media(items, post, lang="ru", eager_first=True, *, feed=False):
     class_name = f"screenshot-media{' is-grid' if len(items) > 1 else ' is-single'}"
-    body = "\n          ".join(render_media_item(item, post, index, lang, eager_first) for index, item in enumerate(items))
+    body = "\n          ".join(render_media_item(item, post, index, lang, eager_first, feed=feed) for index, item in enumerate(items))
     return f"""<div class="{class_name}">
           {body}
         </div>"""
 
 
-def render_media_item(media, post, index, lang="ru", eager_first=True):
+def render_media_item(media, post, index, lang="ru", eager_first=True, *, feed=False):
     width, height = int(media.get("width") or 0), int(media.get("height") or 0)
     aspect = f' style="aspect-ratio: {width} / {height}"' if width and height else ""
     alt = shared.escape_attr(media_alt(post, index, lang))
     src = shared.escape_attr(shared.telegram_asset_url(media.get("src")))
 
     if media.get("type") in {"photo", "sticker"}:
+        image = f'<img src="{src}" loading="{"eager" if eager_first and index == 0 else "lazy"}" decoding="async" alt="{alt}">'
+        if feed:
+            image = f'<a class="screenshot-image-trigger" data-screenshot-image href="{src}">{image}</a>'
         return f"""<div class="screenshot-media-item is-image"{aspect}>
-            <img src="{src}" loading="{'eager' if eager_first and index == 0 else 'lazy'}" decoding="async" alt="{alt}">
+            {image}
           </div>"""
 
     if media.get("type") in {"video", "animation"}:
-        if not media.get("poster"):
-            src = f'{src.split("#")[0]}#t=0.001'
-        poster = f' poster="{shared.escape_attr(shared.telegram_asset_url(media.get("poster")))}"' if media.get("poster") else ""
+        poster_url = shared.escape_attr(shared.telegram_asset_url(media.get("poster") or media.get("feedPoster")))
+        poster = f' poster="{poster_url}"' if poster_url else ""
         loop = " loop muted" if media.get("type") == "animation" else ""
         container_style, player_style = aspect, ""
         # A small Bot API poster can set the player's intrinsic width. For single
@@ -420,8 +490,22 @@ def render_media_item(media, post, index, lang="ru", eager_first=True):
                 and len(post.get("media") or []) == 1):
             container_style = ' style="min-height: 0; padding: 0; grid-template-columns: minmax(0, 1fr)"'
             player_style = f' style="width: 100%; aspect-ratio: {width} / {height}"'
+        if feed:
+            # A real link keeps playback available without JavaScript. An inert
+            # preview never asks the browser to probe an MP4 for its first frame.
+            label = "Watch video" if lang == "en" else "Смотреть видео"
+            animation = " data-animation" if loop else ""
+            preview = f'<img class="screenshot-video-poster" src="{poster_url}" loading="lazy" decoding="async" alt="">' if poster_url else ""
+            if width and height:
+                player_style = f' style="width: 100%; height: auto; aspect-ratio: {width} / {height}; max-height: min(82vh, 900px)"'
+            return f"""<div class="screenshot-media-item is-video"{container_style}>
+            <a class="screenshot-video-preview" data-feed-video{animation} href="{src}" aria-label="{label}"{player_style}>{preview}<span class="screenshot-video-play" aria-hidden="true"></span></a>
+          </div>"""
+        if not poster_url:
+            src = f'{src.split("#")[0]}#t=0.001'
+        preload = "none" if poster_url else "metadata"
         return f"""<div class="screenshot-media-item is-video"{container_style}>
-            <video src="{src}" controls preload="metadata" playsinline{poster}{loop}{player_style}></video>
+            <video src="{src}" controls preload="{preload}" playsinline{poster}{loop}{player_style}></video>
           </div>"""
 
     if media.get("type") in {"audio", "voice_note"}:
@@ -434,20 +518,41 @@ def render_media_item(media, post, index, lang="ru", eager_first=True):
           </div>"""
 
 
-def render_rich_text(post, lang="ru"):
-    # SEO excerpts collapse whitespace. Body text must still match the translated link spans.
-    text = (shared.translation(post, lang).get("text") or "").strip() or shared.post_text(post, lang)
-    entities = shared.post_entities(post, lang)
-    entity_text = "".join(str(entity.get("text", "")) for entity in entities)
+def aligned_entities(text, entities):
+    if "".join(entity.get("text", "") for entity in entities) == text:
+        return entities
 
-    if not entities or entity_text != text:
+    # Older imports emitted the same span once per Telegram annotation (e.g.
+    # bold + link). Accept a repair only when it recovers the exact source text.
+    repaired = []
+    for entity in entities:
+        if (repaired and entity.get("text") == repaired[-1].get("text")
+                and entity.get("type") != repaired[-1].get("type")
+                and "plain" not in (entity.get("type"), repaired[-1].get("type"))):
+            if entity.get("type") == "text_link":
+                repaired[-1] = entity
+        else:
+            repaired.append(entity)
+    return repaired if "".join(entity.get("text", "") for entity in repaired) == text else []
+
+
+def render_rich_text(post, lang="ru"):
+    # Use the original text for both languages. SEO excerpts collapse whitespace,
+    # so their offsets and paragraph breaks do not match Telegram's entities.
+    translated = shared.translation(post, lang)
+    source = translated if (translated.get("text") or "").strip() else post
+    text = source.get("text") or ""
+    entities = aligned_entities(text, source.get("entities") or [])
+    if not entities:
         return strip_line_end_whitespace(escape_text_html(text))
 
     chunks = []
     for entity in entities:
         value = escape_text_html(entity.get("text", ""))
-        if entity.get("type") == "text_link" and entity.get("href"):
-            chunks.append(f'<a href="{shared.escape_attr(entity.get("href"))}" target="_blank" rel="noopener">{value}</a>')
+        if entity.get("type") == "text_link":
+            chunks.append(render_rich_link(entity.get("href"), value))
+        elif entity.get("type") == "link":
+            chunks.append(render_rich_link(entity.get("text"), value))
         else:
             chunks.append(value)
 
@@ -470,17 +575,17 @@ def post_rich_content(post, lang="ru"):
     return rich_content
 
 
-def render_rich_message(rich_content, post, lang="ru"):
+def render_rich_message(rich_content, post, lang="ru", *, feed=False):
     direction = ' dir="rtl"' if rich_content.get("isRtl") else ""
-    body = render_rich_blocks(rich_content.get("blocks") or [], post, lang)
+    body = render_rich_blocks(rich_content.get("blocks") or [], post, lang, feed=feed)
     return f'<div class="screenshot-rich"{direction}>{body}</div>'
 
 
-def render_rich_blocks(blocks, post, lang="ru"):
-    return "".join(render_rich_block(block, post, lang) for block in blocks if isinstance(block, dict))
+def render_rich_blocks(blocks, post, lang="ru", *, feed=False):
+    return "".join(render_rich_block(block, post, lang, feed=feed) for block in blocks if isinstance(block, dict))
 
 
-def render_rich_block(block, post, lang="ru"):
+def render_rich_block(block, post, lang="ru", *, feed=False):
     block_type = block.get("type")
 
     if block_type == "paragraph":
@@ -511,12 +616,12 @@ def render_rich_block(block, post, lang="ru"):
         items = block.get("items") or []
         ordered = any(item.get("value") is not None or item.get("type") for item in items if isinstance(item, dict))
         tag = "ol" if ordered else "ul"
-        content = "".join(render_rich_list_item(item, post, lang) for item in items if isinstance(item, dict))
+        content = "".join(render_rich_list_item(item, post, lang, feed=feed) for item in items if isinstance(item, dict))
         return f"<{tag}>{content}</{tag}>"
 
     if block_type == "blockquote":
         credit = render_rich_credit(block.get("credit"), post)
-        return f'<blockquote>{render_rich_blocks(block.get("blocks") or [], post, lang)}{credit}</blockquote>'
+        return f'<blockquote>{render_rich_blocks(block.get("blocks") or [], post, lang, feed=feed)}{credit}</blockquote>'
 
     if block_type == "pullquote":
         credit = render_rich_credit(block.get("credit"), post)
@@ -524,7 +629,7 @@ def render_rich_block(block, post, lang="ru"):
 
     if block_type in {"collage", "slideshow"}:
         media = collect_rich_block_media(block.get("blocks") or [])
-        rendered = render_media(media, post, lang, eager_first=False) if media else ""
+        rendered = render_media(media, post, lang, eager_first=False, feed=feed) if media else ""
         return f'<figure class="screenshot-rich-gallery is-{block_type}">{rendered}{render_rich_caption(block.get("caption"), post)}</figure>'
 
     if block_type == "table":
@@ -541,7 +646,7 @@ def render_rich_block(block, post, lang="ru"):
 
     if block_type == "details":
         opened = " open" if block.get("is_open") else ""
-        return f'<details{opened}><summary>{render_rich_inline(block.get("summary"), post)}</summary>{render_rich_blocks(block.get("blocks") or [], post, lang)}</details>'
+        return f'<details{opened}><summary>{render_rich_inline(block.get("summary"), post)}</summary>{render_rich_blocks(block.get("blocks") or [], post, lang, feed=feed)}</details>'
 
     if block_type == "map":
         location = block.get("location") or {}
@@ -555,23 +660,23 @@ def render_rich_block(block, post, lang="ru"):
 
     if block_type in {"photo", "video", "animation", "audio", "voice_note"}:
         media = block.get("media")
-        rendered = render_media([media], post, lang, eager_first=False) if isinstance(media, dict) else ""
+        rendered = render_media([media], post, lang, eager_first=False, feed=feed) if isinstance(media, dict) else ""
         unavailable = "" if rendered else f'<p class="screenshot-rich-unavailable">{"Media unavailable" if lang == "en" else "Медиа недоступно"}</p>'
         return f'<figure class="screenshot-rich-media">{rendered}{unavailable}{render_rich_caption(block.get("caption"), post)}</figure>'
 
     if block.get("text") is not None:
         return f'<p>{render_rich_inline(block.get("text"), post)}</p>'
 
-    return render_rich_blocks(block.get("blocks") or [], post, lang)
+    return render_rich_blocks(block.get("blocks") or [], post, lang, feed=feed)
 
 
-def render_rich_list_item(item, post, lang="ru"):
+def render_rich_list_item(item, post, lang="ru", *, feed=False):
     checkbox = ""
     if item.get("has_checkbox"):
         checked = " checked" if item.get("is_checked") else ""
         checkbox = f'<input type="checkbox" disabled{checked} aria-hidden="true">'
     value = f' value="{int(item["value"])}"' if item.get("value") is not None else ""
-    return f'<li{value}>{checkbox}{render_rich_blocks(item.get("blocks") or [], post, lang)}</li>'
+    return f'<li{value}>{checkbox}{render_rich_blocks(item.get("blocks") or [], post, lang, feed=feed)}</li>'
 
 
 def render_rich_table_row(row, post):

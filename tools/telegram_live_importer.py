@@ -4,6 +4,7 @@ import importlib.util
 import hashlib
 import json
 import media_storage
+import telegram_previews
 import mimetypes
 import os
 import queue
@@ -344,13 +345,14 @@ def download_message_media(message, entries, db):
             if local_path and local_path.is_absolute() and local_path.exists():
                 uploaded_size = local_path.stat().st_size
                 verified_digest = upload_file_to_s3(key, local_path, content_type=content_type)
+                previews = telegram_previews.import_previews(local_path, entry["type"])
                 cleanup_verified_local_file(local_path, verified_digest, uploaded_size)
             else:
                 if media_storage.backend() == "s3":
-                    uploaded_size = stream_telegram_to_s3(key, file_path, content_type)
+                    uploaded_size, previews = stream_telegram_to_s3(key, file_path, content_type, entry["type"])
                 else:
                     body = download_telegram_file(file_path)
-                    upload_bytes_to_s3(key, body, content_type)
+                    previews = upload_bytes_to_s3(key, body, content_type, entry["type"])
                     uploaded_size = len(body)
         except Exception as error:
             db.setdefault("missing", []).append({
@@ -366,6 +368,7 @@ def download_message_media(message, entries, db):
 
         media.append({
             "type": entry["type"],
+            **previews,
             "src": f"/{encode_path(key)}",
             "width": entry["width"],
             "height": entry["height"],
@@ -703,7 +706,7 @@ def cleanup_verified_local_file(path, digest, size):
         return False
 
 
-def stream_telegram_to_s3(key, file_path, content_type):
+def stream_telegram_to_s3(key, file_path, content_type, media_type):
     # Telegram cloud downloads need bounded staging for retryable signed uploads.
     # Local Bot API files use upload_file_to_s3 directly, without a second copy.
     max_bytes = int(os.environ.get("TELEGRAM_MAX_STAGING_BYTES", str(128 * 1024 * 1024)))
@@ -718,10 +721,10 @@ def stream_telegram_to_s3(key, file_path, content_type):
                     raise RuntimeError("Telegram staging limit exceeded; update retained")
                 output.write(chunk)
         upload_file_to_s3(key, path, content_type)
-        return size
+        return size, telegram_previews.import_previews(path, media_type)
 
 
-def upload_bytes_to_s3(key, body, content_type):
+def upload_bytes_to_s3(key, body, content_type, media_type):
     suffix = Path(key).suffix or ".bin"
     CONFIG.data_dir.mkdir(parents=True, exist_ok=True)
 
@@ -731,6 +734,7 @@ def upload_bytes_to_s3(key, body, content_type):
 
     try:
         upload_file_to_s3(key, temporary, content_type=content_type)
+        return telegram_previews.import_previews(temporary, media_type)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -856,33 +860,31 @@ def normalize_entities(text, entities):
     if not entities:
         return []
 
+    # Telegram offsets count UTF-16 units. Our flat manifest needs each unit
+    # exactly once, with a link taking precedence over overlapping formatting.
+    raw = text.encode("utf-16-le")
+    annotations = [None] * (len(raw) // 2)
+    priority = {"url": 1, "text_link": 2}
+    for entity in sorted(entities, key=lambda item: priority.get(item["type"], 0)):
+        start = entity["offset"]
+        end = start + entity["length"]
+        if 0 <= start < end <= len(annotations):
+            annotations[start:end] = [entity] * (end - start)
+
     chunks = []
-    offset = 0
-
-    for entity in sorted(entities, key=lambda item: item["offset"]):
-        if entity["offset"] > offset:
-            chunks.append({"type": "plain", "text": utf16_slice(text, offset, entity["offset"] - offset), "href": None})
-
-        entity_text = utf16_slice(text, entity["offset"], entity["length"])
-        entity_type = "text_link" if entity["type"] == "url" else entity["type"]
+    start = 0
+    for end in range(1, len(annotations) + 1):
+        if end < len(annotations) and annotations[end] is annotations[start]:
+            continue
+        entity = annotations[start] or {"type": "plain"}
+        entity_text = raw[start * 2:end * 2].decode("utf-16-le")
         chunks.append({
-            "type": entity_type,
+            "type": "text_link" if entity["type"] == "url" else entity["type"],
             "text": entity_text,
             "href": entity.get("url") or (entity_text if entity["type"] == "url" else None),
         })
-        offset = entity["offset"] + entity["length"]
-
-    total_units = len(text.encode("utf-16-le")) // 2
-
-    if offset < total_units:
-        chunks.append({"type": "plain", "text": utf16_slice(text, offset, total_units - offset), "href": None})
-
-    return [chunk for chunk in chunks if chunk["text"]]
-
-
-def utf16_slice(text, offset, length):
-    raw = text.encode("utf-16-le")
-    return raw[offset * 2:(offset + length) * 2].decode("utf-16-le")
+        start = end
+    return chunks
 
 
 def build_s3_key(message, entry, file_path):

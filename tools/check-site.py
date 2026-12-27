@@ -20,6 +20,7 @@ SHARED_ASSET_PREFIXES = (
     "/assets/barcelona-guide/",
     "/assets/photos/",
     "/assets/telegram/",
+    "/assets/tg-previews/",
 )
 RUNTIME_ENDPOINTS = {
     "/photos/upload",
@@ -118,6 +119,30 @@ def read_manifest(path, collection):
     return payload, items
 
 
+def check_post_body(post, path, lang, errors):
+    translated = (post.get("translations") or {}).get(lang) or {}
+    source = translated if (translated.get("text") or "").strip() else post
+    text = source.get("text") or ""
+    if source.get("richContent") or not text.strip():
+        return
+    html = path.read_text(encoding="utf-8")
+    match = re.search(r'<div class="screenshot-text">(.*?)</div>', html, re.S)
+    if not match:
+        errors.append(f"Missing post body: {path.relative_to(ROOT)}")
+        return
+    body = match[1]
+    rendered = unescape(re.sub(r"<[^>]+>", "", body))
+    if re.sub(r"[ \t]+$", "", rendered, flags=re.M) != re.sub(r"[ \t]+$", "", text, flags=re.M):
+        errors.append(f"Post text or paragraph breaks changed: {path.relative_to(ROOT)}")
+    links = []
+    for entity in source.get("entities") or []:
+        href = entity.get("text") if entity.get("type") == "link" else entity.get("href")
+        if re.match(r"^(https?://|mailto:|tel:|tg://)", href or "", re.I):
+            links.append(href)
+    if [unescape(url) for url in re.findall(r'<a href="([^"]+)"', body)] != links:
+        errors.append(f"Post links changed: {path.relative_to(ROOT)}")
+
+
 def check_manifests(errors, require_english=False):
     posts_payload, posts = read_manifest(ROOT / "assets/telegram/posts.json", "posts")
     _, photos = read_manifest(ROOT / "assets/photos/photos.json", "photos")
@@ -131,6 +156,8 @@ def check_manifests(errors, require_english=False):
             path = ROOT / prefix / post_id / "index.html"
             if not path.is_file():
                 errors.append(f"Missing generated post page: {path.relative_to(ROOT)}")
+            else:
+                check_post_body(post, path, "en" if prefix.startswith("en/") else "ru", errors)
 
     for photo in photos:
         photo_id = str(photo.get("id", ""))
@@ -223,6 +250,8 @@ def check_home_canvas(errors, expected_cards, expected_photos):
                 f"Home canvas interactive card count mismatch in {path.relative_to(ROOT)}: "
                 f"expected {expected_cards}, found {interactive_count}"
             )
+        if f'<link rel="modulepreload" href="/assets/js/features.js?v={asset_version}">' not in source:
+            errors.append(f"Home module preload mismatch in {lang}")
         if script_version != asset_version:
             errors.append(
                 f"Home canvas asset version mismatch in {path.relative_to(ROOT)}: "
@@ -320,6 +349,38 @@ def check_xml(errors):
     return len(locations)
 
 
+def check_feed(path, source, post_count, errors):
+    version = re.search(r'data-feed-version="([0-9a-f]{16})"', source)
+    if not version or f'data-post-count="{post_count}"' not in source:
+        errors.append(f"Missing blog feed version or count in {path.relative_to(ROOT)}")
+        return
+    directory = path.parent / "feed"
+    ids = []
+
+    def check_cards(html):
+        if "<video" in html:
+            errors.append(f"Unexpected video preload in {path.relative_to(ROOT)}")
+        ids.extend(re.findall(r'<article class="screenshot-post[^"]*" id="post-([0-9]+)"', html))
+
+    check_cards(source)
+    parts = {"topics": post_count, "search": post_count}
+    for offset in range(12, post_count, 12):
+        parts[str(offset // 12)] = min(12, post_count - offset)
+    for part, count in parts.items():
+        file = directory / f"{part}.json"
+        data = json.loads(file.read_text(encoding="utf-8"))
+        items = data.get("items")
+        if (data.get("version") != version[1] or data.get("part") != part
+                or not isinstance(items, list) or len(items) != count
+                or not all(isinstance(item, str) for item in items)):
+            errors.append(f"Invalid blog feed data: {file.relative_to(ROOT)}")
+            continue
+        if part.isdigit():
+            check_cards("".join(items))
+    if len(ids) != post_count or len(set(ids)) != post_count:
+        errors.append(f"Incomplete or duplicated feed entries in {path.relative_to(ROOT)}")
+
+
 def check_page_contracts(errors, manifest_summary):
     for path in (ROOT / "research/index.html", ROOT / "en/research/index.html"):
         source = path.read_text(encoding="utf-8")
@@ -367,8 +428,9 @@ def check_page_contracts(errors, manifest_summary):
         source = path.read_text(encoding="utf-8")
         if "data-static-post-feed" not in source or "data-post-search" not in source:
             errors.append(f"Blog collection controls are missing: {path.relative_to(ROOT)}")
-        if source.count('class="screenshot-post"') != 12:
+        if source.count('<article class="screenshot-post') != 12:
             errors.append(f"Blog page must contain 12 static fallback posts: {path.relative_to(ROOT)}")
+        check_feed(path, source, manifest_summary["posts"], errors)
 
     for path in (ROOT / "photos/index.html", ROOT / "en/photos/index.html"):
         source = path.read_text(encoding="utf-8")

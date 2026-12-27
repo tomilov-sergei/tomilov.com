@@ -235,7 +235,7 @@ a {
 
 .home-canvas-surface {
   position: absolute;
-  inset: 0 auto auto 0;
+  inset: 50% auto auto 50%;
   overflow: hidden;
   backface-visibility: hidden;
   background-color: var(--canvas-bg);
@@ -246,10 +246,14 @@ a {
     linear-gradient(90deg, var(--canvas-grid-strong) 1px, transparent 1px);
   background-position: 0 0;
   background-size: 44px 44px, 44px 44px, 220px 220px, 220px 220px;
-  transform: translate3d(var(--canvas-x, 0), var(--canvas-y, 0), 0) scale(var(--canvas-scale, 0.58));
+  transform: scale(var(--canvas-start-scale, 0.6)) translate(var(--canvas-start-x), var(--canvas-start-y));
   transform-origin: 0 0;
   contain: strict;
   will-change: transform;
+}
+
+.home-canvas-shell.is-ready .home-canvas-surface {
+  inset: 0 auto auto 0;
 }
 
 .home-canvas-fallback {
@@ -2528,6 +2532,7 @@ a {
   }
 
   .home-canvas-shell {
+    --canvas-start-scale: 0.25;
     height: calc(100svh - 86px);
     min-height: 640px;
   }

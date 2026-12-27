@@ -22,6 +22,7 @@ LOCAL_PHOTOS_DIR="$ROOT_DIR/assets/photos"
 REMOTE_PHOTOS_DIR="$REMOTE_STORAGE_ROOT/shared/assets/photos"
 LOCAL_BARCELONA_DIR="$ROOT_DIR/assets/barcelona-guide"
 REMOTE_BARCELONA_DIR="$REMOTE_STORAGE_ROOT/shared/assets/barcelona-guide"
+REMOTE_PREVIEWS_DIR="$REMOTE_STORAGE_ROOT/shared/assets/tg-previews"
 PHOTOS_ONLY="${PHOTOS_ONLY:-0}"
 REMOTE_WRITE_RSYNC_OPTIONS=(--no-perms --no-owner --no-group --omit-dir-times)
 
@@ -152,7 +153,7 @@ fi
 
 # Carry committed English text into the release without replacing live manifests.
 translation_dir=$(mktemp -d)
-trap 'rm -f "$translation_dir/.english.json" && rmdir "$translation_dir"' EXIT
+trap 'rm -f "$translation_dir/.english.json" "$translation_dir/previews.list" && rmdir "$translation_dir"' EXIT
 python3 "$ROOT_DIR/tools/english_content.py" "$translation_dir/.english.json"
 
 python3 "$ROOT_DIR/tools/generate_telegram_seo.py"
@@ -186,6 +187,22 @@ if [[ -d "$LOCAL_BARCELONA_DIR" && "${SKIP_BARCELONA_SYNC:-0}" != "1" ]]; then
     "$SERVER:$REMOTE_BARCELONA_DIR/"
 else
   echo "Skipping Barcelona guide image sync"
+fi
+
+# These are disposable WebP derivatives only. Neither the Telegram archive
+# nor its production-owned manifest is part of this transfer, even in S3 mode.
+ssh -i "$KEY" -o IdentitiesOnly=yes "$SERVER" "set -eu
+mkdir -p '$REMOTE_PREVIEWS_DIR'
+if [ -O '$REMOTE_PREVIEWS_DIR' ] || [ \"\$(id -u)\" -eq 0 ]; then
+  chgrp www-data '$REMOTE_PREVIEWS_DIR'
+  chmod 2775 '$REMOTE_PREVIEWS_DIR'
+fi"
+if [[ -d "$ROOT_DIR/assets/tg-previews" ]]; then
+  python3 tools/telegram_previews.py --list-local > "$translation_dir/previews.list"
+  rsync -a --checksum "${REMOTE_WRITE_RSYNC_OPTIONS[@]}" \
+    --files-from="$translation_dir/previews.list" \
+    -e "ssh -i \"$KEY\" -o IdentitiesOnly=yes" \
+    "$ROOT_DIR/assets/tg-previews/" "$SERVER:$REMOTE_PREVIEWS_DIR/"
 fi
 
 if [[ "${SKIP_MEDIA_SYNC:-0}" != "1" ]]; then
@@ -223,6 +240,7 @@ git archive --format=tar.gz --output="$ARCHIVE" --add-file="$translation_dir/.en
   screenshots \
   tools \
   ':(exclude)assets/telegram' \
+  ':(exclude)assets/tg-previews' \
   ':(exclude)assets/photos' \
   ':(exclude)assets/barcelona-guide'
 
@@ -242,12 +260,14 @@ if [ -e $REMOTE_ROOT/current ]; then
 fi
 tar -C '$REMOTE_STORAGE_ROOT/releases/'\$stamp -xzf '$REMOTE_ARCHIVE'
 mv '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/.english.json' '$REMOTE_STORAGE_ROOT/releases/.'\$stamp'.english.json'
+chgrp www-data '$REMOTE_STORAGE_ROOT/releases/.'\$stamp'.english.json'
 chmod 0640 '$REMOTE_STORAGE_ROOT/releases/.'\$stamp'.english.json'
 mkdir -p '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/assets'
 telegram_shared='$REMOTE_STORAGE_ROOT/shared/assets/telegram'
 ln -sfn \"\$telegram_shared\" '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/assets/telegram'
 ln -sfn '$REMOTE_STORAGE_ROOT/shared/assets/photos' '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/assets/photos'
 ln -sfn '$REMOTE_STORAGE_ROOT/shared/assets/barcelona-guide' '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/assets/barcelona-guide'
+ln -sfn '$REMOTE_PREVIEWS_DIR' '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/assets/tg-previews'
 # Collector downloads are published independently of the website release.
 # Preserve their stable URLs without archiving binaries or changing appcast.
 if [ -d '$REMOTE_STORAGE_ROOT/shared/collector' ]; then
@@ -259,6 +279,8 @@ if [ -d '$REMOTE_STORAGE_ROOT/shared/collector' ]; then
 fi
 cd '$REMOTE_STORAGE_ROOT/releases/'\$stamp
 export MEDIA_STORAGE='$MEDIA_STORAGE'
+python3 tools/telegram_previews.py --verify
+ffmpeg -hide_banner -encoders | grep -w libwebp >/dev/null
 python3 tools/backfill_photo_hdr.py --strict
 python3 tools/generate_photo_previews.py --strict
 python3 tools/generate_telegram_seo.py
@@ -266,6 +288,8 @@ python3 tools/generate_photo_seo.py
 python3 tools/publish_markdown.py
 if [ '${CHECK_ENGLISH:-0}' = 1 ]; then
   python3 tools/check-site.py --english
+else
+  python3 tools/check-site.py
 fi
 if [ -r /etc/tomilov-telegram-live.env ]; then
   release_telegram_dir=\$(readlink -f '$REMOTE_STORAGE_ROOT/releases/'\$stamp'/assets/telegram')

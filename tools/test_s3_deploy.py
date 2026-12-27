@@ -36,6 +36,16 @@ class DeployStorageTests(unittest.TestCase):
         transfers = [line for line in calls.splitlines() if line.startswith('rsync ')]
         self.assertFalse(any('/assets/telegram/' in x or '/assets/photos/' in x for x in transfers))
         self.assertIn("export MEDIA_STORAGE='s3'", calls)
+        self.assertIn("tools/telegram_previews.py --verify", calls)
+        self.assertLess(calls.index("tools/telegram_previews.py --verify"),
+                        calls.index("python3 tools/generate_telegram_seo.py"))
+        self.assertIn("/shared/assets/tg-previews", calls)
+        self.assertIn("python3 tools/check-site.py", calls)
+        for line in transfers:
+            if "/assets/tg-previews/" in line:
+                self.assertIn("--files-from=", line)
+                self.assertIn("--checksum", line)
+                self.assertNotIn("--delete", line)
 
     def test_photos_only_propagates_storage_without_copying_originals(self):
         result, calls = self.run_deploy(PHOTOS_ONLY='1')

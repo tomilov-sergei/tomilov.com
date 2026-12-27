@@ -114,11 +114,7 @@ CARD_BOUNDS = {
 def main():
     posts = sorted(english_content.read_manifest(POSTS_JSON_PATH, "posts"), key=post_sort_key, reverse=True)
     photos = sorted(english_content.read_manifest(PHOTOS_JSON_PATH, "photos"), key=photo_sort_key, reverse=True)
-    geometry, items = build_layout(posts, photos)
-
-    for lang, path in HOME_PATHS.items():
-        write_content_chunks(items, lang)
-        update_home_page(path, geometry, items, lang)
+    generate(posts, photos)
 
     print(f"Generated home canvas with {len(posts)} posts and {len(photos)} photos")
     print(HOME_PATHS["ru"].relative_to(ROOT_DIR))
@@ -128,8 +124,8 @@ def main():
 def generate(posts, photos):
     geometry, items = build_layout(posts, photos)
     for lang, path in HOME_PATHS.items():
-        write_content_chunks(items, lang)
-        update_home_page(path, geometry, items, lang)
+        chunks = write_content_chunks(items, lang)
+        update_home_page(path, geometry, items, lang, chunks)
     return geometry, items
 
 
@@ -259,7 +255,7 @@ def item_size(item, index, variant):
     return "is-large" if index % 5 == 0 else "is-medium"
 
 
-def update_home_page(path, geometry, items, lang):
+def update_home_page(path, geometry, items, lang, chunks):
     source = path.read_text(encoding="utf-8")
     if not GENERATED_PATTERN.search(source):
         raise ValueError(f"Missing home canvas generation markers in {path.relative_to(ROOT_DIR)}")
@@ -268,13 +264,14 @@ def update_home_page(path, geometry, items, lang):
         '<div class="home-canvas-surface" data-canvas-surface '
         f'data-canvas-width="{geometry["width"]}" data-canvas-height="{geometry["height"]}" '
         f'data-canvas-center-x="{geometry["centerX"]}" data-canvas-center-y="{geometry["centerY"]}" '
-        f'style="width: {geometry["width"]}px; height: {geometry["height"]}px">'
+        f'style="width: {geometry["width"]}px; height: {geometry["height"]}px; '
+        f'--canvas-start-x: -{geometry["centerX"]}px; --canvas-start-y: -{geometry["centerY"]}px">'
     )
     source, replacements = SURFACE_PATTERN.subn(surface, source, count=1)
     if replacements != 1:
         raise ValueError(f"Missing home canvas surface in {path.relative_to(ROOT_DIR)}")
 
-    markup = render_nodes(items, geometry, lang)
+    markup = render_nodes(items, geometry, lang, chunks)
 
     def replace_generated(match):
         indent = match.group("indent")
@@ -285,44 +282,44 @@ def update_home_page(path, geometry, items, lang):
     publish_markdown.write_page(path, source)
 
 
-def render_nodes(items, geometry, lang):
+def render_nodes(items, geometry, lang, chunks):
     about_href = "/en/about/" if lang == "en" else "/about/"
     about_label = "About Seryozha Tomilov" if lang == "en" else "О Серёже Томилове"
-    cards = "\n".join(render_card(item, lang) for item in items)
+    cards = "\n".join(render_card(item, lang, chunks) for item in items)
     return f'''<div class="home-canvas-nodes" data-canvas-nodes>
   <a class="home-canvas-avatar" href="{about_href}" style="left: {geometry["centerX"]}px; top: {geometry["centerY"]}px" aria-label="{about_label}">
-    <img src="/assets/og.png" alt="" loading="eager" decoding="async">
+    <img src="/assets/avatar.webp" alt="" loading="eager" decoding="async">
     <span>SS/84</span>
   </a>
 {cards}
 </div>'''
 
 
-def render_card(item, lang):
-    record = item["record"]
+def render_card(item, lang, chunks):
     theme = item["theme"]
     title = item_title(item, lang)
     href = item_href(item, lang)
     content_key = item_content_key(item)
     theme_id = theme["id"]
     content_chunk = item_chunk_id(item)
+    # Inert templates reuse the same localized content as the lazy JSON path.
+    # Only the innermost chunk of each theme is needed on the first screen.
+    template = ""
+    if content_chunk.endswith("-0"):
+        template = f'<template data-canvas-card-template>{chunks[content_chunk][content_key]}</template>'
     style = (
         f'left: {format_number(item["x"])}px; top: {format_number(item["y"])}px; '
         f'--rotation: {item["rotation"]:.2f}deg; --z: {item["z"]}'
     )
     return f'''  <a class="home-canvas-node theme-{theme_id} is-{item["variant"]} {item["size"]} is-placeholder" href="{escape_attr(href)}" draggable="false" data-canvas-card="{escape_attr(content_chunk)}|{escape_attr(content_key)}" style="{style}">
     <span class="home-canvas-card-placeholder" aria-hidden="true"></span>
-    <span class="visually-hidden">{escape_text(title)}</span>
+    <span class="visually-hidden">{escape_text(title)}</span>{template}
   </a>'''
 
 
 def write_content_chunks(items, lang):
     CANVAS_DATA_DIR.mkdir(parents=True, exist_ok=True)
     chunks = {}
-
-    for stale_path in CANVAS_DATA_DIR.glob(f"{lang}-*.json"):
-        if CANVAS_CHUNK_PATTERN.fullmatch(stale_path.name):
-            stale_path.unlink()
 
     for item in items:
         chunks.setdefault(item_chunk_id(item), {})[item_content_key(item)] = render_card_content(
@@ -333,10 +330,11 @@ def write_content_chunks(items, lang):
 
     for chunk_id, content in chunks.items():
         path = CANVAS_DATA_DIR / f"{lang}-{chunk_id}.json"
-        path.write_text(
-            json.dumps(content, ensure_ascii=False, separators=(",", ":")),
-            encoding="utf-8",
-        )
+        publish_markdown.write_changed(path, json.dumps(content, ensure_ascii=False, separators=(",", ":")))
+    for stale_path in CANVAS_DATA_DIR.glob(f"{lang}-*.json"):
+        if CANVAS_CHUNK_PATTERN.fullmatch(stale_path.name) and stale_path.stem[len(lang) + 1:] not in chunks:
+            stale_path.unlink()
+    return chunks
 
 
 def item_content_key(item):
@@ -409,9 +407,13 @@ def render_lazy_image(media, alt):
     fallback = ""
     if media.get("fallbackSrc"):
         fallback = f' data-fallback-src="{escape_attr(media["fallbackSrc"])}"'
+    previews = ""
+    if media.get("canvasPreviews"):
+        sources = json.dumps(media["canvasPreviews"], separators=(",", ":"))
+        previews = f' data-previews="{escape_attr(sources)}"'
     return (
         f'<img data-src="{escape_attr(media.get("src", ""))}" alt="{escape_attr(alt)}" '
-        f'draggable="false" loading="lazy" decoding="async" fetchpriority="low"{fallback}{dimensions}>'
+        f'draggable="false" loading="lazy" decoding="async" fetchpriority="low"{fallback}{dimensions}{previews}>'
     )
 
 
@@ -466,6 +468,7 @@ def post_media(post):
             "src": telegram_asset_url(src),
             "width": media.get("width"),
             "height": media.get("height"),
+            "canvasPreviews": media.get("canvasPreviews"),
         })
     return values
 

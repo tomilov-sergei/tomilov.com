@@ -35,9 +35,9 @@ function card(id, left, count = 1) {
     },
     getBoundingClientRect: () => ({ left: node.left, right: node.left + 44.5, top: 380, bottom: 445 }),
     querySelector: (selector) => selector === "[data-canvas-card-template]"
-      ? { content: { cloneNode: () => images } } : null,
+      ? { parentNode: node, content: { cloneNode: () => images }, remove() {} } : null,
     querySelectorAll: () => images,
-    append() {},
+    insertBefore(content) { assert.equal(content, images); },
   };
   return node;
 }
@@ -91,6 +91,48 @@ target.images[0].dispatchEvent(new Event("error"));
 assert.equal(target.images[0].src, "original");
 assert.ok(!target.images[0].hidden);
 complete(target.images[0]);
+
+// The initial templates should hydrate before any timer or JSON round trip.
+// Width and height here are unscaled CSS boxes (as returned by offsetWidth).
+function withPreviews(image, width, height, edges = [240, 480, 960]) {
+  image.offsetWidth = 254;
+  image.offsetHeight = 148;
+  image.getAttribute = (name) => name === "width" ? width : height;
+  image.dataset.previews = JSON.stringify(Object.fromEntries(edges.map((edge) => [edge, edge + ".webp"])));
+}
+const responsive = card("telegram", 170, 3);
+const [portrait, small, front] = responsive.images;
+withPreviews(front, 2560, 1574);
+withPreviews(small, 640, 380, [240, 480]);
+withPreviews(portrait, 1000, 2000);
+context.window.devicePixelRatio = 3;
+const zoom = context.initHomeCanvasVisibility(viewport, { isConnected: true, querySelectorAll: () => [responsive] });
+zoom.update({ scale: 0.25 });
+await new Promise(setImmediate);
+assert.equal(timer, undefined);
+assert.equal(front.src, "240.webp", "small phone cover");
+assert.equal(portrait.src, "480.webp", "cover crop increases the required long edge");
+assert.equal(small.src, "240.webp", "all layers fill");
+complete(small);
+complete(portrait);
+await settle(zoom, 0.6);
+assert.equal(front.src, "240.webp", "zoom cannot replace an in-flight image");
+assert.equal(small.src, "480.webp");
+assert.equal(portrait.src, "960.webp");
+complete(front);
+assert.equal(front.src, "480.webp", "upgrade starts when the previous image finishes");
+complete(small);
+complete(portrait);
+await settle(zoom, 2);
+assert.equal(small.src, "480.webp", "largest available variant");
+front.dispatchEvent(new Event("error"));
+assert.equal(front.src, "telegram-2", "preview errors retry the original");
+complete(front);
+assert.equal(front.src, "telegram-2", "the original supersedes a queued upgrade");
+await settle(zoom, 0.25);
+assert.equal(portrait.src, "960.webp", "zooming out never downgrades a loaded image");
+assert.equal(front.src, "telegram-2");
+
 // A cached chunk can be older than the HTML when a new post moves other
 // cards between topics. Revalidate it once, coalescing requests for siblings.
 let requests = 0;
@@ -104,4 +146,4 @@ assert.deepEqual(await Promise.all([1, 2].map((id) =>
   context.loadHomeCanvasNodeContent({ dataset: { canvasCard: "brands-0|post:" + id } })
 )), ["one", "two"]);
 assert.equal(requests, 1);
-console.log("Home canvas OK: mobile cards, stacks, concurrency, pan, overview, photo fallback and chunk cache");
+console.log("Home canvas OK: templates, preview sizes, zoom, stacks, concurrency, pan, overview, fallbacks and chunk cache");

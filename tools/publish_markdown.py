@@ -116,6 +116,16 @@ def render(node, page_url):
     if tag == "table":
         return render_table(node, page_url)
 
+    if "screenshot-text" in classes:
+        # These posts use white-space: pre-wrap. Keep their paragraph breaks
+        # and inline links in the Markdown view as well as in the HTML feed.
+        body = "".join(escape(child) if isinstance(child, str) else render(child, page_url)
+                       for child in node.children)
+        return f"\n\n{body.strip()}\n\n"
+    if tag == "a" and "data-feed-video" in attrs:
+        url = safe_url(page_url, attrs.get("href"))
+        label = escape(attrs.get("aria-label") or "Video")
+        return f"[{label}]({url})" if url else label
     body = "".join(render(child, page_url) for child in node.children)
     if tag == "a":
         url = safe_url(page_url, attrs.get("href"))

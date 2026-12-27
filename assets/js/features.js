@@ -1,5 +1,4 @@
 // Feature runtime: loaded by the small route-aware bootstrap only when a page needs it.
-const telegramMediaBase = "https://s3.twcstorage.ru/00df5bd5-137f-492a-8d95-c7ee2cc2d851";
 const storedLanguageKey = "tomilov-language";
 
 const ui = {
@@ -16,7 +15,6 @@ const ui = {
     allTechniques: "Все",
     filmTechnique: "Плёнка",
     iphoneTechnique: "iPhone",
-    watchVideo: "Смотреть видео",
     filmCamera: "Leica M6 — плёнка",
     filmPhoto: "Плёночная фотография",
     fit: "Вписать",
@@ -39,7 +37,6 @@ const ui = {
     allTechniques: "All",
     filmTechnique: "Film",
     iphoneTechnique: "iPhone",
-    watchVideo: "Watch video",
     filmCamera: "Leica M6 — film",
     filmPhoto: "Film photograph",
     fit: "Fit",
@@ -238,24 +235,55 @@ function readHomeCanvasSize(surface) {
 
 function initHomeCanvasVisibility(viewport, surface) {
   const nodes = [...surface.querySelectorAll(homeCanvasCardSelector)];
+  const previews = new WeakMap();
+  const inFlight = new Set();
   let hydrationTimer = 0;
   let revision = 0;
-  let inFlight = 0;
   let queue = [];
 
+  function enqueue(image, target, scale) {
+    if (!image) return;
+    if (image.dataset.previews) {
+      const sources = JSON.parse(image.dataset.previews);
+      previews.set(image, { sources, original: image.dataset.src, edge: 0 });
+      delete image.dataset.previews;
+    }
+    const preview = previews.get(image);
+    if (!preview) {
+      if (image.dataset.src) target.push({ image });
+      return;
+    }
+
+    // Variants are sized by their long edge. Include the part cropped by
+    // object-fit: cover; the stack layers have smaller boxes than their card.
+    const width = Number(image.getAttribute("width")) || image.offsetWidth;
+    const height = Number(image.getAttribute("height")) || image.offsetHeight;
+    const fit = Math.max(image.offsetWidth / width, image.offsetHeight / height);
+    const required = Math.max(width, height) * fit * scale * (window.devicePixelRatio || 1);
+    const edges = Object.keys(preview.sources).map(Number);
+    const edge = edges.find((size) => size >= required) ?? edges.at(-1);
+    if (edge > preview.edge) target.push({ image, preview, edge });
+  }
+
   function pumpImages() {
-    while (surface.isConnected && queue.length && inFlight < homeCanvasHydration.concurrentImages) {
-      const image = queue.shift();
-      if (!image.dataset.src) continue;
-      inFlight += 1;
-      loadHomeCanvasImage(image, () => {
-        inFlight -= 1;
+    while (surface.isConnected && queue.length && inFlight.size < homeCanvasHydration.concurrentImages) {
+      // An upgrade must wait for this image's previous request or fallback.
+      const next = queue.findIndex(({ image }) => !inFlight.has(image));
+      if (next < 0) return;
+      const [{ image, preview, edge }] = queue.splice(next, 1);
+      if (preview) {
+        if (edge <= preview.edge) continue;
+        preview.edge = edge;
+      }
+      inFlight.add(image);
+      loadHomeCanvasImage(image, preview, () => {
+        inFlight.delete(image);
         pumpImages();
       });
     }
   }
 
-  async function hydrateVisible(view) {
+  async function hydrateVisible(view, scale) {
     // Read transformed bounds once, after motion settles. A small card at the
     // initial phone zoom is still visible, as are cards dragged into the frame.
     const frame = viewport.getBoundingClientRect();
@@ -283,8 +311,8 @@ function initHomeCanvasVisibility(viewport, surface) {
       // The last image is painted on top. Queue covers before deeper layers.
       for (const { node } of visible) {
         const [cover, ...rest] = [...node.querySelectorAll("img")].reverse();
-        if (cover?.dataset.src) queue.push(cover);
-        behindCovers.push(...rest.filter((image) => image.dataset.src));
+        enqueue(cover, queue, scale);
+        for (const image of rest) enqueue(image, behindCovers, scale);
       }
       pumpImages();
     }
@@ -297,9 +325,11 @@ function initHomeCanvasVisibility(viewport, surface) {
     const view = ++revision;
     queue = [];
     if (state.scale < 0.22) return;
-    hydrationTimer = window.setTimeout(() => {
-      if (surface.isConnected) hydrateVisible(view).catch((error) => console.error(error));
-    }, homeCanvasHydration.delayMs);
+    const hydrate = () => {
+      if (surface.isConnected) hydrateVisible(view, state.scale).catch((error) => console.error(error));
+    };
+    if (view === 1) hydrate();
+    else hydrationTimer = window.setTimeout(hydrate, homeCanvasHydration.delayMs);
   }
 
   return { update };
@@ -364,10 +394,10 @@ async function loadHomeCanvasNodeContent(node) {
   }
 }
 
-function loadHomeCanvasImage(image, done) {
+function loadHomeCanvasImage(image, preview, done) {
   // The canvas owns the fallback so the document's capture handler cannot
   // consume the preview error and prematurely release this download slot.
-  let fallback = image.dataset.fallbackSrc;
+  let fallback = preview?.original || image.dataset.fallbackSrc;
   delete image.dataset.fallbackSrc;
   function finish() {
     image.removeEventListener("load", finish);
@@ -376,6 +406,7 @@ function loadHomeCanvasImage(image, done) {
   }
   function retry() {
     if (fallback) {
+      if (preview) preview.edge = Infinity;
       image.src = fallback;
       fallback = "";
       return;
@@ -387,7 +418,7 @@ function loadHomeCanvasImage(image, done) {
   image.addEventListener("load", finish);
   image.addEventListener("error", retry);
   image.loading = "eager";
-  image.src = image.dataset.src;
+  image.src = preview ? preview.sources[preview.edge] : image.dataset.src;
   delete image.dataset.src;
 }
 
@@ -886,6 +917,7 @@ function initHomeCanvasInteractions(root, viewport, surface, toolbar, lang, canv
       width: viewport.clientWidth,
       height: viewport.clientHeight,
     };
+    if (nextSize.width === viewportSize.width && nextSize.height === viewportSize.height) return;
     state.x += (nextSize.width - viewportSize.width) / 2;
     state.y += (nextSize.height - viewportSize.height) / 2;
     viewportSize = nextSize;
@@ -1342,317 +1374,180 @@ function activateYouTube(trigger) {
   trigger.classList.add("is-playing");
 }
 
-async function initTelegramFeed(feedElement) {
+function initTelegramFeed(feedElement) {
   const lang = currentLanguage();
   const strings = getUi(lang);
-  const status = document.querySelector("[data-feed-status]");
   const loadMore = document.querySelector("[data-load-more]");
   const searchInput = document.querySelector("[data-post-search]");
-  const topicButtons = [...document.querySelectorAll("[data-post-topic]")];
+  const topicButtons = [...document.querySelectorAll("button[data-post-topic]")];
   const result = document.querySelector("[data-post-result]");
-  const batchSize = 18;
-  let posts = [];
-  let visiblePosts = [];
-  let rendered = 0;
+  const initial = [...feedElement.children];
+  const version = feedElement.dataset.feedVersion;
+  const total = Number(feedElement.dataset.postCount);
+  const pageSize = initial.length;
+  const directory = lang === "en" ? "/en/screenshots/feed/" : "/screenshots/feed/";
+  const moreLabel = loadMore.textContent;
+  const plurals = new Intl.PluralRules(lang);
+  const labels = lang === "en"
+    ? { one: "observation", other: "observations" }
+    : { one: "наблюдение", few: "наблюдения", other: "наблюдений" };
+  const requests = new Map();
   let activeTopic = "all";
+  let revision = 0;
+  let timer;
+  let retryFilter = false;
 
-  try {
-    const response = await fetch(feedElement.dataset.feedSrc || "/assets/telegram/posts.json", { cache: "no-cache" });
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-    posts = data.posts || [];
-
-    if (!posts.length) {
-      if (status) status.textContent = strings.postsEmpty;
-      return;
-    }
-
-    status?.remove();
-    applyFilters();
-    loadMore?.addEventListener("click", renderNextBatch);
-    searchInput?.addEventListener("input", applyFilters);
-
-    for (const button of topicButtons) {
-      button.addEventListener("click", () => {
-        activeTopic = button.dataset.postTopic || "all";
-        for (const sibling of topicButtons) {
-          sibling.setAttribute("aria-pressed", sibling === button ? "true" : "false");
-        }
-        applyFilters();
-      });
-    }
-  } catch (error) {
-    if (status) status.textContent = strings.postsLoadError;
-    console.error(error);
+  feedElement.addEventListener("click", playFeedVideo);
+  if (!version || !pageSize || !Number.isInteger(total) || total < pageSize) {
+    result.textContent = total === 0 ? strings.postsEmpty : strings.postsLoadError;
+    return;
   }
 
-  function applyFilters() {
-    const query = normalizeText(searchInput?.value).toLocaleLowerCase(lang === "en" ? "en" : "ru");
-    visiblePosts = posts.filter((post) => {
-      if (activeTopic !== "all" && getPostTopic(post) !== activeTopic) return false;
-      if (!query) return true;
-      const haystack = [
-        getPostText(post, lang),
-        ...(post.entities || []).map((entity) => `${entity.text || ""} ${entity.href || ""}`),
-      ].join(" ").toLocaleLowerCase(lang === "en" ? "en" : "ru");
-      return haystack.includes(query);
-    });
-
-    feedElement.replaceChildren();
-    feedElement.removeAttribute("data-static-post-feed");
-    rendered = 0;
-    renderNextBatch();
-
-    if (result) {
-      result.textContent = lang === "en"
-        ? `${visiblePosts.length} ${visiblePosts.length === 1 ? "observation" : "observations"}`
-        : `${visiblePosts.length} наблюдений`;
-    }
-  }
-
-  function renderNextBatch() {
-    const fragment = document.createDocumentFragment();
-    const nextPosts = visiblePosts.slice(rendered, rendered + batchSize);
-
-    for (const post of nextPosts) {
-      fragment.append(createPost(post, lang));
-    }
-
-    feedElement.append(fragment);
-    rendered += nextPosts.length;
-
-    if (loadMore) {
-      loadMore.hidden = rendered >= visiblePosts.length;
-    }
-  }
-}
-
-function getPostTopic(post) {
-  const text = normalizeText(`${post.text || ""} ${post.translations?.en?.text || ""}`).toLocaleLowerCase("ru");
-  const topics = [
-    ["ai", [/(^|\s)(ai|ии)(\s|$)/i, /gpt|openai|нейро|llm|chatgpt|midjourney|claude|генератив|agent|агент|codex/i]],
-    ["photos", [/фото|камера|снимок|снимки|leica|iphone|hdr|объектив|пл[её]нк|фотограф|съ[её]мк/i]],
-    ["products", [/продукт|стартап|сервис|прилож|пользователь|фича|запуск|подписк|монетиз|платформ|рекомендац/i]],
-    ["design", [/дизайн|интерфейс|\bui\b|\bux\b|figma|шрифт|визуал|лендинг|экран|кнопк|цвет|типограф|анимац|микро/i]],
-    ["games", [/игр|\bgame\b|gaming|doom|silent hill|nintendo|playstation|xbox|steam|sekiro|dead space|гейм|mixtape|wicked/i]],
-    ["brands", [/бренд|\bbrand\b|nike|apple|google|teenage engineering|dyson|sony|tesla|ikea|leica|nothing|airbnb|ferrari|anthropic/i]],
-  ];
-  let bestTopic = "products";
-  let bestScore = 0;
-
-  for (const [topic, patterns] of topics) {
-    const score = patterns.reduce((total, pattern) => total + Number(pattern.test(text)), 0);
-    if (score > bestScore) {
-      bestTopic = topic;
-      bestScore = score;
-    }
-  }
-
-  return bestTopic;
-}
-
-function createPost(post, lang) {
-  const article = document.createElement("article");
-  article.className = "screenshot-post";
-  article.id = `post-${post.id}`;
-  const richContent = getPostRichContent(post, lang);
-
-  if (post.media?.length && !richContent) {
-    const [singleMedia] = post.media;
-    const isSinglePortrait =
-      post.media.length === 1 &&
-      (singleMedia.type === "photo" || singleMedia.type === "sticker") &&
-      singleMedia.width &&
-      singleMedia.height &&
-      singleMedia.height > singleMedia.width;
-
-    if (isSinglePortrait) {
-      article.classList.add("has-single-portrait");
-    }
-
-    article.append(createMedia(post.media, post, lang));
-  }
-
-  const body = document.createElement("div");
-  body.className = "screenshot-body";
-
-  const postText = getPostText(post, lang);
-  if (richContent) {
-    const rich = document.createElement("div");
-    rich.className = "screenshot-rich";
-    if (richContent.isRtl) rich.dir = "rtl";
-    appendRichBlocks(rich, richContent.blocks, post, lang);
-    body.append(rich);
-  } else if (postText) {
-    const text = document.createElement("div");
-    text.className = "screenshot-text";
-    appendRichText(text, post, lang);
-    body.append(text);
-  }
-
-  const meta = document.createElement("div");
-  meta.className = "screenshot-meta";
-
-  const link = document.createElement("a");
-  link.className = "screenshot-date";
-  link.href = post.telegramUrl;
-  link.target = "_blank";
-  link.rel = "noopener";
-  link.textContent = formatDate(post.date, lang);
-  meta.append(link);
-
-  const permalink = document.createElement("a");
-  permalink.className = "screenshot-permalink";
-  permalink.href = `${lang === "en" ? "/en" : ""}/screenshots/${post.id}/`;
-  permalink.textContent = lang === "en" ? "Open note" : "Открыть заметку";
-  meta.append(permalink);
-
-  if (post.reactions?.length) {
-    const reactions = document.createElement("div");
-    reactions.className = "screenshot-reactions";
-
-    for (const reaction of post.reactions) {
-      const item = document.createElement("span");
-      item.textContent = `${reaction.emoji} ${reaction.count}`;
-      reactions.append(item);
-    }
-
-    meta.append(reactions);
-  }
-
-  body.append(meta);
-  article.append(body);
-
-  return article;
-}
-
-function createMedia(mediaItems, post, lang) {
-  const wrapper = document.createElement("div");
-  wrapper.className = `screenshot-media${mediaItems.length > 1 ? " is-grid" : " is-single"}`;
-
-  for (const [index, media] of mediaItems.entries()) {
-    const item = document.createElement("div");
-    item.className = "screenshot-media-item";
-
-    if (media.type === "photo" || media.type === "sticker") {
-      item.classList.add("is-image");
-
-      if (media.width && media.height) {
-        item.style.aspectRatio = `${media.width} / ${media.height}`;
+  // The initial HTML is already the first page. Keep those same elements when
+  // clearing a filter, including their loaded images and video controls.
+  const all = Array.from({ length: total }, (_, index) => index);
+  let matches = all;
+  let shown = pageSize;
+  updateCount();
+  loadMore.addEventListener("click", () => render(retryFilter, ++revision));
+  searchInput.addEventListener("input", () => applyFilters(130));
+  for (const button of topicButtons) {
+    button.addEventListener("click", () => {
+      activeTopic = button.dataset.postTopic;
+      for (const sibling of topicButtons) {
+        sibling.setAttribute("aria-pressed", String(sibling === button));
       }
+      applyFilters();
+    });
+  }
+  if (searchInput.value) applyFilters();
 
-      const img = document.createElement("img");
-      img.src = getTelegramAssetUrl(media.src);
-      img.loading = "lazy";
-      img.decoding = "async";
-      img.alt = mediaAlt(post, index, lang);
-
-      const trigger = document.createElement("button");
-      trigger.className = "screenshot-image-trigger";
-      trigger.type = "button";
-      trigger.dataset.screenshotImage = "";
-      trigger.setAttribute("aria-label", img.alt || `${getUi(lang).openPhoto} ${index + 1}`);
-      trigger.append(img);
-      item.append(trigger);
-    } else if (media.type === "video" || media.type === "animation") {
-      item.classList.add("is-video");
-      item.append(createVideoPreview(media, lang));
-    } else if (media.type === "audio" || media.type === "voice_note") {
-      item.classList.add("is-audio");
-      const audio = document.createElement("audio");
-      audio.src = getTelegramAssetUrl(media.src);
-      audio.controls = true;
-      audio.preload = "metadata";
-      item.append(audio);
-    }
-
-    wrapper.append(item);
+  function updateCount() {
+    const count = matches.length;
+    result.textContent = count + " " + (labels[plurals.select(count)] || labels.other);
+    loadMore.hidden = shown >= count;
+    loadMore.textContent = moreLabel;
   }
 
-  return wrapper;
+  function load(part) {
+    if (requests.has(part)) return requests.get(part);
+    const request = fetch(directory + part + ".json?v=" + version, { cache: "no-cache" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (data.version !== version) throw new Error("feed_version_changed");
+        const length = part === "topics" || part === "search"
+          ? total : Math.min(pageSize, total - Number(part) * pageSize);
+        if (data.part !== part || !Array.isArray(data.items) || data.items.length !== length ||
+            data.items.some((item) => typeof item !== "string")) {
+          throw new Error("invalid_feed_part");
+        }
+        return data.items;
+      })
+      .catch((error) => {
+        requests.delete(part);
+        throw error;
+      });
+    requests.set(part, request);
+    return request;
+  }
+
+  async function card(index) {
+    if (index < pageSize) return initial[index];
+    const part = String(Math.floor(index / pageSize));
+    const cards = await load(part);
+    // Parse only requested cards. A template keeps media inactive until the
+    // whole batch has passed validation and is still the current result.
+    const template = document.createElement("template");
+    template.innerHTML = cards[index % pageSize];
+    const article = template.content.firstElementChild;
+    if (!article?.matches("article.screenshot-post")) {
+      requests.delete(part);
+      throw new Error("invalid_feed_card");
+    }
+    return article;
+  }
+
+  function applyFilters(delay = 0) {
+    clearTimeout(timer);
+    const token = ++revision;
+    loadMore.disabled = true;
+    if (delay) timer = setTimeout(() => render(true, token), delay);
+    else render(true, token);
+  }
+
+  async function render(reset, token) {
+    const current = () => token === revision && feedElement.isConnected;
+    const topic = activeTopic;
+    const query = searchInput.value.trim().replace(/\s+/g, " ").toLocaleLowerCase(lang);
+    loadMore.disabled = true;
+    feedElement.setAttribute("aria-busy", "true");
+    result.textContent = lang === "en" ? "Loading…" : "Загружаю…";
+    try {
+      let next = matches;
+      if (reset) {
+        const [topics, search] = await Promise.all([
+          topic === "all" ? null : load("topics"),
+          query ? load("search") : null,
+        ]);
+        if (!current()) return;
+        next = all.filter((index) =>
+          (!topics || topics[index] === topic) && (!search || search[index].includes(query)));
+      }
+      const start = reset ? 0 : shown;
+      const batch = await Promise.all(next.slice(start, start + pageSize).map(card));
+      if (!current()) return;
+      if (reset) {
+        for (const player of feedElement.querySelectorAll("video, audio")) player.pause();
+        feedElement.replaceChildren(...batch);
+      } else {
+        feedElement.append(...batch);
+      }
+      matches = next;
+      shown = start + batch.length;
+      retryFilter = false;
+      updateCount();
+    } catch (error) {
+      if (!current()) return;
+      // A publication can move every card to a different ordinal. Do not mix
+      // snapshots, and keep the last complete view usable on network errors.
+      if (error.message === "feed_version_changed") {
+        const refresh = document.createElement("a");
+        refresh.href = location.href;
+        refresh.textContent = lang === "en" ? "New posts available. Reload" : "Лента обновилась. Обновить страницу";
+        result.replaceChildren(refresh);
+        loadMore.hidden = true;
+      } else {
+        result.textContent = strings.postsLoadError;
+        retryFilter = reset;
+        loadMore.hidden = false;
+        loadMore.textContent = lang === "en" ? "Retry" : "Повторить";
+      }
+    } finally {
+      if (current()) {
+        loadMore.disabled = false;
+        feedElement.removeAttribute("aria-busy");
+      }
+    }
+  }
 }
 
-function createVideoPreview(media, lang) {
+function playFeedVideo(event) {
+  const trigger = event.target.closest("[data-feed-video]");
+  if (!trigger || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
   const video = document.createElement("video");
-  video.preload = "metadata";
+  video.controls = true;
   video.playsInline = true;
-  const source = getTelegramAssetUrl(media.src);
-  // A nonzero media fragment asks Safari to decode the opening frame while paused.
-  const previewSource = `${source.split("#")[0]}#t=0.001`;
-  const trigger = document.createElement("button");
-  trigger.className = "screenshot-video-preview";
-  trigger.type = "button";
-  trigger.setAttribute("aria-label", getUi(lang).watchVideo);
-
-  if (media.poster) {
-    const poster = document.createElement("img");
-    poster.className = "screenshot-video-poster";
-    poster.src = getTelegramAssetUrl(media.poster);
-    poster.loading = "lazy";
-    poster.decoding = "async";
-    poster.alt = "";
-    trigger.append(poster);
-  } else {
-    video.className = "screenshot-video-poster";
-    video.setAttribute("aria-hidden", "true");
-    video.muted = true;
-    video.autoplay = true;
-    video.addEventListener("loadeddata", () => {
-      video.pause();
-      try {
-        video.currentTime = 0;
-      } catch {}
-    }, { once: true });
-    trigger.append(video);
-    // Only fetch opening frames near the viewport, not the entire archive.
-    if ("IntersectionObserver" in window) {
-      const observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          video.src = previewSource;
-          observer.disconnect();
-        }
-      }, { rootMargin: "300px" });
-      observer.observe(trigger);
-      trigger.addEventListener("click", () => observer.disconnect(), { once: true });
-    } else {
-      video.src = previewSource;
-    }
-  }
-
-  const play = document.createElement("span");
-  play.className = "screenshot-video-play";
-  play.setAttribute("aria-hidden", "true");
-  trigger.append(play);
-
-  trigger.addEventListener("click", () => {
-    video.src = source;
-    video.className = "";
-    video.removeAttribute("aria-hidden");
-    video.controls = true;
-    video.autoplay = true;
-    video.muted = false;
-    video.preload = "metadata";
-    video.playsInline = true;
-
-    if (media.poster) {
-      video.poster = getTelegramAssetUrl(media.poster);
-    }
-
-    if (media.type === "animation") {
-      video.loop = true;
-      video.muted = true;
-    }
-
-    trigger.replaceWith(video);
-    if (video.readyState >= 1) video.currentTime = 0;
-    video.play?.().catch(() => {});
-  });
-
-  return trigger;
+  video.loop = video.muted = trigger.hasAttribute("data-animation");
+  video.style.cssText = trigger.style.cssText;
+  video.setAttribute("aria-label", trigger.getAttribute("aria-label"));
+  const poster = trigger.querySelector("img");
+  if (poster) video.poster = poster.src;
+  video.src = trigger.href;
+  trigger.replaceWith(video);
+  if (event.detail === 0) video.focus();
+  video.play().catch(() => {});
 }
 
 function openScreenshotImage(image) {
@@ -1685,304 +1580,6 @@ function getScreenshotViewerPhotos() {
       };
     })
     .filter((photo) => photo.src);
-}
-
-function getTelegramAssetUrl(src) {
-  if (!src?.startsWith("/assets/telegram/")) {
-    return src;
-  }
-
-  return `${telegramMediaBase}${src}`;
-}
-
-function appendRichText(container, post, lang) {
-  const text = getPostText(post, lang);
-  const entities = getPostEntities(post, lang);
-  const entityText = entities.map((entity) => entity.text).join("");
-
-  if (!entities.length || entityText !== text) {
-    container.textContent = text;
-    return;
-  }
-
-  for (const entity of entities) {
-    if (entity.type === "text_link" && entity.href) {
-      const link = document.createElement("a");
-      link.href = entity.href;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = entity.text;
-      container.append(link);
-    } else {
-      container.append(document.createTextNode(entity.text));
-    }
-  }
-}
-
-function getPostRichContent(post, lang) {
-  if (!post.richContent?.blocks) return null;
-  if (lang === "en" && post.translations?.en?.richContent?.blocks) return post.translations.en.richContent;
-  if (lang === "en" && normalizeText(post.translations?.en?.text)) return null;
-  return post.richContent;
-}
-
-function appendRichBlocks(container, blocks = [], post, lang) {
-  for (const block of blocks) appendRichBlock(container, block, post, lang);
-}
-
-function appendRichBlock(container, block, post, lang) {
-  if (!block || typeof block !== "object") return;
-  const type = block.type;
-  let element;
-
-  if (type === "paragraph" || type === "footer") {
-    element = document.createElement(type === "footer" ? "footer" : "p");
-    element.append(createRichInline(block.text, post));
-  } else if (type === "heading") {
-    element = document.createElement(`h${Math.min(6, Math.max(2, Number(block.size || 1) + 1))}`);
-    element.append(createRichInline(block.text, post));
-  } else if (type === "pre" || type === "mathematical_expression") {
-    element = document.createElement("pre");
-    if (type === "mathematical_expression") element.className = "screenshot-rich-math";
-    const code = document.createElement("code");
-    code.textContent = type === "pre" ? richPlainText(block.text) : block.expression || "";
-    if (block.language) code.className = `language-${block.language.replace(/[^\w-]/g, "")}`;
-    element.append(code);
-  } else if (type === "divider") {
-    element = document.createElement("hr");
-  } else if (type === "anchor") {
-    element = document.createElement("span");
-    element.id = richAnchorId(post, block.name);
-  } else if (type === "list") {
-    const ordered = block.items?.some((item) => item.value != null || item.type);
-    element = document.createElement(ordered ? "ol" : "ul");
-    for (const item of block.items || []) {
-      const li = document.createElement("li");
-      if (item.value != null) li.value = Number(item.value);
-      if (item.has_checkbox) {
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.disabled = true;
-        checkbox.checked = Boolean(item.is_checked);
-        checkbox.ariaHidden = "true";
-        li.append(checkbox);
-      }
-      appendRichBlocks(li, item.blocks, post, lang);
-      element.append(li);
-    }
-  } else if (type === "blockquote" || type === "pullquote") {
-    element = document.createElement("blockquote");
-    if (type === "pullquote") {
-      element.className = "is-pullquote";
-      const paragraph = document.createElement("p");
-      paragraph.append(createRichInline(block.text, post));
-      element.append(paragraph);
-    } else {
-      appendRichBlocks(element, block.blocks, post, lang);
-    }
-    appendRichCredit(element, block.credit, post);
-  } else if (type === "collage" || type === "slideshow") {
-    element = document.createElement("figure");
-    element.className = `screenshot-rich-gallery is-${type}`;
-    const media = collectRichBlockMedia(block.blocks);
-    if (media.length) element.append(createMedia(media, post, lang));
-    appendRichCaption(element, block.caption, post);
-  } else if (type === "table") {
-    element = createRichTable(block, post);
-  } else if (type === "details") {
-    element = document.createElement("details");
-    element.open = Boolean(block.is_open);
-    const summary = document.createElement("summary");
-    summary.append(createRichInline(block.summary, post));
-    element.append(summary);
-    appendRichBlocks(element, block.blocks, post, lang);
-  } else if (type === "map") {
-    element = document.createElement("figure");
-    element.className = "screenshot-rich-map";
-    const { latitude, longitude } = block.location || {};
-    if (latitude != null && longitude != null) {
-      const link = document.createElement("a");
-      link.href = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=${block.zoom || 15}/${latitude}/${longitude}`;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = lang === "en" ? "Open map" : "Открыть карту";
-      element.append(link);
-    }
-    appendRichCaption(element, block.caption, post);
-  } else if (["photo", "video", "animation", "audio", "voice_note"].includes(type)) {
-    element = document.createElement("figure");
-    element.className = "screenshot-rich-media";
-    if (block.media) {
-      element.append(createMedia([block.media], post, lang));
-    } else {
-      const unavailable = document.createElement("p");
-      unavailable.className = "screenshot-rich-unavailable";
-      unavailable.textContent = lang === "en" ? "Media unavailable" : "Медиа недоступно";
-      element.append(unavailable);
-    }
-    appendRichCaption(element, block.caption, post);
-  } else if (block.text != null) {
-    element = document.createElement("p");
-    element.append(createRichInline(block.text, post));
-  } else {
-    appendRichBlocks(container, block.blocks, post, lang);
-    return;
-  }
-
-  container.append(element);
-}
-
-function createRichInline(value, post) {
-  const fragment = document.createDocumentFragment();
-  if (typeof value === "string") {
-    fragment.append(document.createTextNode(value));
-    return fragment;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) fragment.append(createRichInline(item, post));
-    return fragment;
-  }
-  if (!value || typeof value !== "object") return fragment;
-
-  const tags = { bold: "strong", italic: "em", underline: "u", strikethrough: "s", code: "code", marked: "mark", subscript: "sub", superscript: "sup" };
-  if (tags[value.type] || value.type === "spoiler") {
-    const element = document.createElement(tags[value.type] || "span");
-    if (value.type === "spoiler") element.className = "screenshot-rich-spoiler";
-    element.append(createRichInline(value.text, post));
-    fragment.append(element);
-  } else if (value.type === "custom_emoji") {
-    fragment.append(document.createTextNode(value.alternative_text || ""));
-  } else if (value.type === "mathematical_expression") {
-    const code = document.createElement("code");
-    code.className = "screenshot-rich-inline-math";
-    code.textContent = value.expression || "";
-    fragment.append(code);
-  } else if (["url", "email_address", "phone_number", "mention", "text_mention"].includes(value.type)) {
-    const href = richTextHref(value);
-    if (href) {
-      const link = document.createElement("a");
-      link.href = href;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.append(createRichInline(value.text, post));
-      fragment.append(link);
-    } else {
-      fragment.append(createRichInline(value.text, post));
-    }
-  } else if (value.type === "anchor" || value.type === "reference") {
-    const span = document.createElement("span");
-    span.id = richAnchorId(post, value.name);
-    span.append(createRichInline(value.text, post));
-    fragment.append(span);
-  } else if (value.type === "anchor_link" || value.type === "reference_link") {
-    const link = document.createElement("a");
-    link.href = `#${richAnchorId(post, value.anchor_name || value.reference_name)}`;
-    link.append(createRichInline(value.text, post));
-    fragment.append(link);
-  } else {
-    fragment.append(createRichInline(value.text, post));
-  }
-  return fragment;
-}
-
-function richTextHref(value) {
-  const href = value.type === "url" ? value.url
-    : value.type === "email_address" ? `mailto:${value.email_address || ""}`
-      : value.type === "phone_number" ? `tel:${value.phone_number || ""}`
-        : value.type === "mention" ? `https://t.me/${value.username || ""}`
-          : value.user_id != null ? `tg://user?id=${value.user_id}` : "";
-  return /^(https?:\/\/|mailto:|tel:|tg:\/\/)/i.test(href || "") ? href : "";
-}
-
-function richPlainText(value) {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) return value.map(richPlainText).join("");
-  if (!value || typeof value !== "object") return "";
-  if (value.type === "custom_emoji") return value.alternative_text || "";
-  if (value.type === "mathematical_expression") return value.expression || "";
-  return richPlainText(value.text);
-}
-
-function createRichTable(block, post) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "screenshot-rich-table";
-  const table = document.createElement("table");
-  if (block.is_bordered) table.classList.add("is-bordered");
-  if (block.is_striped) table.classList.add("is-striped");
-  if (block.caption) {
-    const caption = document.createElement("caption");
-    caption.append(createRichInline(block.caption, post));
-    table.append(caption);
-  }
-  const body = document.createElement("tbody");
-  for (const row of block.cells || []) {
-    const tr = document.createElement("tr");
-    for (const cell of row || []) {
-      const td = document.createElement(cell.is_header ? "th" : "td");
-      if (cell.colspan) td.colSpan = Number(cell.colspan);
-      if (cell.rowspan) td.rowSpan = Number(cell.rowspan);
-      if (["left", "center", "right"].includes(cell.align)) td.style.textAlign = cell.align;
-      if (["top", "middle", "bottom"].includes(cell.valign)) td.style.verticalAlign = cell.valign;
-      td.append(createRichInline(cell.text, post));
-      tr.append(td);
-    }
-    body.append(tr);
-  }
-  table.append(body);
-  wrapper.append(table);
-  return wrapper;
-}
-
-function appendRichCaption(parent, caption, post) {
-  if (!caption) return;
-  const element = document.createElement("figcaption");
-  element.append(createRichInline(caption.text, post));
-  appendRichCredit(element, caption.credit, post);
-  if (element.textContent) parent.append(element);
-}
-
-function appendRichCredit(parent, credit, post) {
-  if (!richPlainText(credit)) return;
-  const cite = document.createElement("cite");
-  cite.append(createRichInline(credit, post));
-  parent.append(cite);
-}
-
-function collectRichBlockMedia(blocks = []) {
-  const media = [];
-  for (const block of blocks) {
-    if (block?.media) media.push(block.media);
-    media.push(...collectRichBlockMedia(block?.blocks));
-  }
-  return media;
-}
-
-function richAnchorId(post, name) {
-  const safeName = String(name || "top").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-|-$/g, "") || "top";
-  return `rich-${post.id || "post"}-${safeName}`;
-}
-
-function getPostText(post, lang) {
-  if (lang === "en") {
-    const value = normalizeText(post.translations?.en?.text);
-    if (value) return value;
-  }
-
-  return normalizeText(post.text);
-}
-
-function getPostEntities(post, lang) {
-  if (lang === "en" && Array.isArray(post.translations?.en?.entities)) {
-    return post.translations.en.entities;
-  }
-
-  return post.entities || [];
-}
-
-function mediaAlt(post, index, lang) {
-  const title = truncate(getPostText(post, lang), 90);
-  if (!title) return "";
-  return index === 0 ? title : `${title}, ${lang === "en" ? "media" : "медиа"} ${index + 1}`;
 }
 
 async function initPhotoFeed(feedElement) {
@@ -2681,11 +2278,6 @@ function normalizeLocationLabel(value) {
 
 function normalizeText(value) {
   return value == null ? "" : String(value).trim();
-}
-
-function truncate(value, maxLength) {
-  if (!value || value.length <= maxLength) return value || "";
-  return `${value.slice(0, maxLength - 1).trim()}…`;
 }
 
 function formatDate(value, lang = currentLanguage()) {

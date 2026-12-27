@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import publish_markdown
+import telegram_previews
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +55,8 @@ def apply_release_translations(items, collection):
 def read_manifest(path, collection):
     items = json.loads(path.read_text(encoding="utf-8"))[collection] if path.exists() else []
     apply_release_translations(items, collection)
+    if collection == "posts":
+        telegram_previews.attach(items)
     return items
 
 

@@ -130,10 +130,11 @@ Performance follow-up published and verified on 2026-07-16:
 ### Visible card loading
 
 - After motion settles, the canvas checks which card bounds intersect the viewport. The default 25% phone view includes small cards. Below 22% zoom no new media is requested.
-- The closest 48 intersecting cards are eligible for detail. Localized JSON chunks supply batches of 16 cards on both home pages. The canvas never fetches the complete Telegram or photo manifest.
+- The closest 48 intersecting cards are eligible for detail. The first chunk in each of the seven themes is embedded as inert HTML templates. The surface starts centered in CSS and the home page preloads the feature module. The first visibility check runs immediately. Subsequent checks run after movement settles. Distant cards use localized JSON. Hydration runs in batches of 16 cards. The canvas never fetches the complete Telegram or photo manifest.
 - Each canvas starts at most eight image requests at once. The front image of each stack gets priority. The remaining layers load automatically as slots become available, including on touchscreens.
 - Panning, zooming and resizing discard queued work for the old view. Requests already in flight still count towards the limit. Unrequested and failed images stay hidden.
 - Personal photos use generated 960 px canvas previews and retry once with the original if the preview fails.
+- Telegram stills use WebP previews with 240, 480 and 960 px long edges when the source is large enough. Each image selects an available variant using the visible crop, zoom and device pixel ratio. Zooming in can upgrade it. A failed preview retries the original once. The video posters created for the feed stay separate to keep existing text and link cards in place.
 - Keep the home-page script URLs and bootstrap version synchronized. Update the home stylesheet URL when changing canvas CSS. Both assets use immutable caching.
 - Run `node tools/check-home-canvas.mjs` to test loading order, concurrency, mobile cards, view changes and fallback. The static check also verifies card counts and the bootstrap version on both home pages.
 
@@ -229,5 +230,4 @@ git switch backup/canvas-zoom60-v8
 - ручные editorial overrides для самых важных постов;
 - поиск по canvas;
 - related posts из соседних карточек;
-- отдельные мини-кластеры для серий;
-- генерация легких thumbnail derivatives для очень тяжелых медиа.
+- отдельные мини-кластеры для серий.

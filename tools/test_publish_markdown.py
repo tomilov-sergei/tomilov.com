@@ -6,6 +6,17 @@ import publish_markdown as markdown
 
 
 class MarkdownPublicationTests(unittest.TestCase):
+    def test_blog_keeps_paragraphs_and_video_link(self):
+        source = """<main><h1>Blog</h1>
+            <div class="screenshot-text">Go to <a href="/reference">this page</a>!
+
+Second paragraph</div>
+            <a data-feed-video href="/movie.mp4" aria-label="Watch video"><img src="/poster.webp"></a></main>"""
+        output = markdown.render_page(source, "/screenshots/")
+        self.assertIn("Go to [this page](https://tomilov.com/reference)!\n\nSecond paragraph", output)
+        self.assertIn("[Watch video](https://tomilov.com/movie.mp4)", output)
+        self.assertNotIn("poster.webp", output)
+
     def test_content_keeps_media_links_tables_and_code(self):
         html = """<html><head><title>Site</title></head><body><main>
             <nav><a href="/">Navigation</a></nav>
