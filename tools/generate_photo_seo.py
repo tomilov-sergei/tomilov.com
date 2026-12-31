@@ -624,6 +624,7 @@ def render_sitemap(posts, photos):
             {"loc": localized_url("/about/iskra/", lang)},
             {"loc": localized_url("/about/iskra/privacy/", lang)},
             {"loc": localized_url("/barcelona-guide/", lang)},
+            {"loc": localized_url("/collector", lang)},
             *[
                 {"loc": localized_url(article["path"], lang), "lastmod": article["lastmod"] if lang == "ru" else "2026-12-27"}
                 for article in RESEARCH_ARTICLES

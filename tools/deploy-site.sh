@@ -220,6 +220,7 @@ fi
 
 git archive --format=tar.gz --output="$ARCHIVE" --add-file="$translation_dir/.english.json" HEAD \
   index.html \
+  collector.html \
   styles.css \
   script.js \
   robots.txt \

@@ -6,6 +6,7 @@
 
 - [Главная](https://tomilov.com/index.md): разделы сайта.
 - [О Серёже Томилове](https://tomilov.com/about.md): работа, выступления и контакты.
+- [Коллектор](https://tomilov.com/collector.md) собирает сохранённые в соцсетях фото и видео в библиотеку на Mac.
 - [Screenshot of the Day](https://tomilov.com/screenshots.md): блог о дизайне, продуктах и технологиях.
 - [Личная лаборатория](https://tomilov.com/research.md): интерактивные исследования и лонгриды.
 - [Фото](https://tomilov.com/photos.md): фотолента с подписями и данными о съёмке.
@@ -16,6 +17,7 @@
 
 - [Home](https://tomilov.com/en.md): site sections.
 - [About Seryozha Tomilov](https://tomilov.com/en/about.md): work, talks, and contact details.
+- [Collector](https://tomilov.com/en/collector.md) brings photos and videos saved on social media into a local Mac library.
 - [Screenshot of the Day](https://tomilov.com/en/screenshots.md): design, products, and technology.
 - [Photos](https://tomilov.com/en/photos.md): photo feed with captions and camera details.
 - [All posts](https://tomilov.com/en/screenshots/posts.md) and [all photos](https://tomilov.com/en/photos/archive.md) list the complete archives.

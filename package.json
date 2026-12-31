@@ -10,13 +10,14 @@
     "generate": "node tools/generate-seo-pages.mjs",
     "check:site": "python3 tools/check-site.py && node tools/check-home-canvas.mjs",
     "check:secrets": "python3 tools/check-secrets.py",
-    "lint:css": "stylelint styles.css assets/css/research.css",
-    "check:css": "postcss styles.css --no-map --output /tmp/tomilov-postcss.css && postcss assets/css/research.css --no-map --output /tmp/tomilov-research-postcss.css",
+    "lint:css": "stylelint styles.css assets/css/research.css assets/css/collector.css",
+    "check:css": "postcss styles.css --no-map --output /tmp/tomilov-postcss.css && postcss assets/css/research.css --no-map --output /tmp/tomilov-research-postcss.css && postcss assets/css/collector.css --no-map --output /tmp/tomilov-collector-postcss.css",
     "check:size": "size-limit",
     "test:telegram": "python3 -m unittest discover -s tools -p 'test_telegram*.py'",
     "check:prod": "python3 tools/check-production.py",
     "check:prod:strict": "python3 tools/check-production.py --strict",
-    "check": "pnpm run check:secrets && pnpm run lint:css && pnpm run check:css && pnpm run check:size && pnpm run test:telegram && pnpm run check:site"
+    "test:collector": "node --check assets/js/collector.js && python3 -m unittest discover -s tools -p 'test_collector_landing.py'",
+    "check": "pnpm run check:secrets && pnpm run lint:css && pnpm run check:css && pnpm run check:size && pnpm run test:telegram && pnpm run test:collector && pnpm run check:site"
   },
   "size-limit": [
     {
@@ -28,6 +29,16 @@
       "name": "Research CSS",
       "path": "assets/css/research.css",
       "limit": "8 KB"
+    },
+    {
+      "name": "Collector CSS",
+      "path": "assets/css/collector.css",
+      "limit": "14 KB"
+    },
+    {
+      "name": "Collector JavaScript",
+      "path": "assets/js/collector.js",
+      "limit": "6 KB"
     },
     {
       "name": "JavaScript bootstrap",

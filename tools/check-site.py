@@ -12,6 +12,7 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 import english_content
+import publish_markdown
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +24,7 @@ SHARED_ASSET_PREFIXES = (
     "/assets/tg-previews/",
 )
 RUNTIME_ENDPOINTS = {
+    "/collector/",
     "/photos/upload",
     "/telegram/webhook",
 }
@@ -50,7 +52,7 @@ class ReferenceParser(HTMLParser):
 
 
 def public_html_files():
-    files = [ROOT / "index.html"]
+    files = [ROOT / "index.html", ROOT / "collector.html"]
     for directory in ("about", "barcelona-guide", "en", "photos", "places", "research", "screenshots"):
         files.extend(sorted((ROOT / directory).rglob("*.html")))
     return files
@@ -70,6 +72,8 @@ def local_target(reference, source):
         return None
     if path in RUNTIME_ENDPOINTS:
         return None
+    if path in publish_markdown.FILE_ROUTES:
+        return ROOT / publish_markdown.FILE_ROUTES[path]
 
     if path.startswith("/"):
         target = ROOT / path.lstrip("/")
@@ -326,7 +330,7 @@ def check_xml(errors):
         errors.append(f"Sitemap is missing photo index: {location}")
 
     required_pages = {
-        "/about/iskra/", "/about/iskra/privacy/", "/barcelona-guide/", "/research/",
+        "/about/iskra/", "/about/iskra/privacy/", "/barcelona-guide/", "/research/", "/collector",
         "/research/iphone-duo/", "/research/speed-and-business/", "/research/aesthetics-and-business/",
     }
     urls = set(locations)
@@ -337,6 +341,8 @@ def check_xml(errors):
     # Both language versions must remain discoverable after either live generator runs.
     for location in urls:
         path = urlsplit(location).path
+        if path.startswith(publish_markdown.DOWNLOAD_PREFIXES):
+            errors.append(f"Collector downloads cannot be published as site pages: {location}")
         counterpart = path[3:] if path.startswith("/en/") else "/en" + path
         if f"https://tomilov.com{counterpart}" not in urls:
             errors.append(f"Missing language counterpart in sitemap: {location}")
@@ -447,7 +453,7 @@ def check_page_contracts(errors, manifest_summary):
 def check_english(errors):
     # Check rendered pages and lazy-loaded cards as well as translation fields.
     english = ROOT / "en"
-    files = [*english.rglob("index.html"), *english.rglob("feed.xml")]
+    files = [*english.rglob("*.html"), *english.rglob("feed.xml")]
     files.extend(p for p in (ROOT / "assets/canvas").glob("en-*.json") if CANVAS_CHUNK_PATTERN.fullmatch(p.name))
     for path in files:
         source = path.read_text(encoding="utf-8")

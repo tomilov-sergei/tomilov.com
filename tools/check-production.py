@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import json
+import re
 import ssl
 import sys
 from dataclasses import dataclass
@@ -65,6 +66,11 @@ def main():
         "/photos/": "text/html",
         "/screenshots/": "text/html",
         "/about/": "text/html",
+        "/collector": "text/html",
+        "/en/collector": "text/html",
+        "/collector/": "text/html",
+        "/assets/css/collector.css": "text/css",
+        "/assets/js/collector.js": "javascript",
         "/sitemap.xml": "xml",
         "/feed.xml": "xml",
         "/assets/photos/photos.json": "json",
@@ -90,7 +96,35 @@ def main():
             f"encoding={encoded} bytes={len(response.raw_body)}"
         )
 
-    for path in ("/", "/styles.css"):
+    installer = responses.get("/collector/")
+    if installer and (b"releases/" not in installer.body or b".dmg" not in installer.body):
+        failures.append("/collector/: missing installer link")
+
+    for path in ("/collector", "/en/collector"):
+        page = responses.get(path)
+        if not page:
+            continue
+        if f'<link rel="canonical" href="https://tomilov.com{path}">'.encode() not in page.body:
+            failures.append(f"{path}: wrong canonical or redirected to the installer")
+        if page.body.count(b"data-get") != 2 or b'id="co-faq"' not in page.body:
+            failures.append(f"{path}: incomplete landing page")
+
+    page = responses.get("/collector")
+    if page:
+        image = re.search(rb'src="(/assets/collector/[a-z0-9]+\.[a-f0-9]+\.avif)"', page.body)
+        if not image:
+            failures.append("/collector: no local AVIF preview")
+        else:
+            try:
+                preview = fetch(base_url, image[1].decode("ascii"))
+                if preview.headers.get_content_type() != "image/avif" or not preview.body:
+                    failures.append("/collector: invalid AVIF response")
+                if "immutable" not in ",".join(preview.headers.get_all("Cache-Control", [])):
+                    hardening.append("/collector: missing immutable preview cache")
+            except (HTTPError, URLError, TimeoutError) as error:
+                failures.append(f"/collector: preview request failed: {error}")
+
+    for path in ("/", "/styles.css", "/collector", "/en/collector"):
         response = responses.get(path)
         if not response:
             continue
@@ -102,6 +136,8 @@ def main():
         "/",
         "/styles.css",
         "/script.js",
+        "/collector",
+        "/en/collector",
         "/assets/js/features.js",
         "/sitemap.xml",
         "/feed.xml",
@@ -155,7 +191,8 @@ def fetch(base_url, path, accept="*/*"):
 
 
 def check_markdown(base_url, failures):
-    for path, alternate in (("/", "/index.md"), ("/en/about/", "/en/about.md")):
+    for path, alternate in (("/", "/index.md"), ("/en/about/", "/en/about.md"),
+                            ("/collector", "/collector.md"), ("/en/collector", "/en/collector.md")):
         try:
             html = fetch(base_url, path, "text/html, text/markdown;q=0.5")
             markdown = fetch(base_url, path, "text/markdown;q=0.9, text/html;q=0.8")

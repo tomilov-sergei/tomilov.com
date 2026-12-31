@@ -16,8 +16,14 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://tomilov.com"
 READY = "llms-full.txt"
+# The directory at /collector/ is a symlink to the independent release store.
+# Only the two slashless landing pages belong to a site release.
+FILE_ROUTES = {"/collector": "collector.html", "/en/collector": "en/collector.html"}
+DOWNLOAD_PREFIXES = ("/collector/", "/en/collector/")
 SKIP_TAGS = {"script", "style", "template", "svg", "nav", "footer", "dialog", "button", "select", "noscript", "input", "label", "output"}
 SKIP_CLASSES = {"site-header", "home-canvas-viewport", "screenshot-reactions", "mobile-label", "mobile-name"}
+# Omit simulated windows, hidden demo states, and navigation in the text view.
+SKIP_CLASSES.update({"full-nav", "co-together", "co-mac", "bd-sheet", "mc-integration", "mc-window"})
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 BLOCK_TAGS = {"address", "article", "aside", "div", "dl", "figcaption", "figure", "header", "p", "section"}
 ALT_LINK = re.compile(r'<link rel="alternate" type="text/markdown" href="[^"]+">\n')
@@ -216,6 +222,14 @@ def markdown_path(page_path):
     return "/index.md" if page_path == "/" else page_path.rstrip("/") + ".md"
 
 
+def html_file(page_path):
+    if page_path in FILE_ROUTES:
+        return Path(FILE_ROUTES[page_path])
+    if page_path.startswith(DOWNLOAD_PREFIXES) or not re.fullmatch(r"/(?:[a-zA-Z0-9-]+/)*", page_path):
+        raise ValueError(f"Unexpected sitemap path: {page_path}")
+    return Path(page_path.lstrip("/")) / "index.html"
+
+
 def render_page(html, page_path):
     page_url = SITE + page_path
     root = Page(html).root
@@ -260,11 +274,16 @@ def write_changed(path, content):
 
 
 def write_page(path, html, root=ROOT, *, publish=False):
+    relative = path.relative_to(root)
+    if path.name == "index.html":
+        page_path = "/" + relative.as_posix().removesuffix("index.html")
+    else:
+        page_path = "/" + relative.with_suffix("").as_posix()
+    if html_file(page_path) != relative:
+        raise ValueError(f"Unexpected page file: {relative}")
     if not publish and not (root / READY).is_file():
         path.write_text(html, encoding="utf-8")
         return
-    relative = path.parent.relative_to(root).as_posix()
-    page_path = "/" if relative == "." else f"/{relative}/"
     alternate = markdown_path(page_path)
     target = root / alternate.lstrip("/")
     html = ALT_LINK.sub("", html)
@@ -286,9 +305,9 @@ def publish_site(root):
     published = set()
     for location in sitemap.findall("s:url/s:loc", namespace):
         url = urlsplit(location.text)
-        if url.netloc != "tomilov.com" or not re.fullmatch(r"/(?:[a-zA-Z0-9-]+/)*", url.path):
+        if url.netloc != "tomilov.com" or url.scheme != "https" or url.query or url.fragment:
             raise ValueError(f"Unexpected sitemap location: {location.text}")
-        path = root / url.path.lstrip("/") / "index.html"
+        path = root / html_file(url.path)
         write_page(path, path.read_text(encoding="utf-8"), root, publish=True)
         published.add(markdown_path(url.path))
     index = (root / "llms.txt").read_text(encoding="utf-8")

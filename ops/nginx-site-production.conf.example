@@ -61,6 +61,17 @@ server {
 
     include /etc/nginx/snippets/tomilov-llm-server.conf;
 
+    location = /en/collector/ { return 301 /en/collector; }
+
+    # This nginx version has no AVIF entry in the system MIME table.
+    location ~ "^/assets/collector/[a-z0-9]+\.[0-9a-f]{12}\.avif$" {
+        types { image/avif avif; }
+        try_files $uri =404;
+        expires 365d;
+        add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/tomilov-security-headers.conf;
+    }
+
     location / {
         try_files $uri $uri/ =404;
     }
