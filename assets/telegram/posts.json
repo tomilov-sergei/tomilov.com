@@ -1,8 +1,155 @@
 {
   "source": "Screenshot of the Day",
   "channelUsername": "screenshot_of_the_day",
-  "importedAt": "2026-12-22T11:32:50.596412Z",
+  "importedAt": "2026-12-30T20:03:53.324534Z",
   "posts": [
+    {
+      "date": "2026-12-30T20:03:00Z",
+      "dateUnixtime": 1798660980,
+      "edited": null,
+      "entities": [
+        {
+          "href": null,
+          "text": "22 числа — мужчина выкладывает концепт приложения \n26 числа — мальчик: «я сделал ваше приложение» \n\nИ ведь сделал. И в AppStore ",
+          "type": "plain"
+        },
+        {
+          "href": "https://apps.apple.com/us/app/openrenewals-subscriptions/id6756637210",
+          "text": "выложил",
+          "type": "text_link"
+        },
+        {
+          "href": null,
+          "text": ". Без кастомных иконок подписок, скорее быструю болванку \n\nBTW \n\nМир перевернулся с ног на голову. \n\nЯ вырос в состоянии мира, где идеи без реализации ничего не стоили. Большая часть мастерства выпадала на этап (этапы) ведения идеи от искры и формулирования, до реализации\n\nСегодня этапы реализации практически ничего не стоят— наличие идеи обретает ценность. \n\nВ мире, где важна фантазия, умение придумывать, каким образом идеи будут обретать прочность, если выход во «внешний мир» мгновенно их девальвирует?",
+          "type": "plain"
+        }
+      ],
+      "id": "2254",
+      "media": [
+        {
+          "canvasPreviews": {
+            "240": "/assets/tg-previews/e271919c76eddd0e183e4ee3d53162f9beb00f229081996e39330b2851b54fec.webp",
+            "480": "/assets/tg-previews/dd001bfd03fe3c717cc77f071cb1498f0b4206e0a11d940d247bdaf053f54d00.webp",
+            "960": "/assets/tg-previews/8ffe0b70c33489515deb2af06284c67a5ec202175cfe64a74fca5f2fc0f169dc.webp"
+          },
+          "duration": null,
+          "height": 2560,
+          "mimeType": "image/jpeg",
+          "name": "file_21588.jpg",
+          "size": 133320,
+          "sourceBlockPath": "",
+          "sourceMessageId": 2254,
+          "src": "/assets/telegram/live/2026/12/30/2254-photo-file_21588.jpg",
+          "type": "photo",
+          "width": 1178
+        },
+        {
+          "canvasPreviews": {
+            "240": "/assets/tg-previews/eca16bfce1a397d7ee58c23cf8c755274ecda0ee9fa15f96fa73a85a6279c964.webp",
+            "480": "/assets/tg-previews/79a1b94e241d5133e5051a504ac6c9dff76990cb4bc389cabaacdc5c6e5c6faf.webp",
+            "960": "/assets/tg-previews/be249978a93933dae1b3935dcc57f1365e936a4981fb975084fed0b5dfbeae1b.webp"
+          },
+          "duration": null,
+          "height": 2560,
+          "mimeType": "image/jpeg",
+          "name": "file_21589.jpg",
+          "size": 139444,
+          "sourceBlockPath": "",
+          "sourceMessageId": 2255,
+          "src": "/assets/telegram/live/2026/12/30/2255-photo-file_21589.jpg",
+          "type": "photo",
+          "width": 1178
+        },
+        {
+          "canvasPreviews": {
+            "240": "/assets/tg-previews/64e23e457fdbe720fc2ac35ca186e561d6ceb8fea8ff132b691e74727bba05c2.webp",
+            "480": "/assets/tg-previews/c8ec733ad2422afd5af4c362b3c4831f7159cba1fad9fb96fcb47154d8884d27.webp",
+            "960": "/assets/tg-previews/babbf8ce0b712be303692544bd4123ab14d4652b0dd496fbb0d6b32cee6b379d.webp"
+          },
+          "duration": null,
+          "height": 2560,
+          "mimeType": "image/jpeg",
+          "name": "file_21590.jpg",
+          "size": 144243,
+          "sourceBlockPath": "",
+          "sourceMessageId": 2256,
+          "src": "/assets/telegram/live/2026/12/30/2256-photo-file_21590.jpg",
+          "type": "photo",
+          "width": 1178
+        },
+        {
+          "canvasPreviews": {
+            "240": "/assets/tg-previews/e80b35fbb91637054c6e1e8b66e44ec4c8afb9d0c39ab91254279f7fd738f0bc.webp",
+            "480": "/assets/tg-previews/6d0a8c6ca49f5876f4c55e8d155d5fd898f0f162d7d220be3d6cc328b831ff2a.webp",
+            "960": "/assets/tg-previews/043e929ff840f603ce17311e5f1eb90123effc888245363a736d30eeb073fc33.webp"
+          },
+          "duration": null,
+          "height": 2560,
+          "mimeType": "image/jpeg",
+          "name": "file_21591.jpg",
+          "size": 128790,
+          "sourceBlockPath": "",
+          "sourceMessageId": 2257,
+          "src": "/assets/telegram/live/2026/12/30/2257-photo-file_21591.jpg",
+          "type": "photo",
+          "width": 1178
+        },
+        {
+          "canvasPreviews": {
+            "240": "/assets/tg-previews/8680c8f7e6830407ada1a72144917735c586eaca7b90fbffd62ee2344a081579.webp",
+            "480": "/assets/tg-previews/ea924f16b74ee20c8156e84896af51cbbf993e95c44ef8b8f78626cd468a5a30.webp",
+            "960": "/assets/tg-previews/c0fff63b99ab80743128231778f943ff7cb21a3d99e8f6cf6334f30c0946c761.webp"
+          },
+          "duration": null,
+          "height": 2560,
+          "mimeType": "image/jpeg",
+          "name": "file_21592.jpg",
+          "size": 94472,
+          "sourceBlockPath": "",
+          "sourceMessageId": 2258,
+          "src": "/assets/telegram/live/2026/12/30/2258-photo-file_21592.jpg",
+          "type": "photo",
+          "width": 1178
+        }
+      ],
+      "mediaGroupId": "14389287844454938",
+      "messageIds": [
+        2254,
+        2255,
+        2256,
+        2257,
+        2258
+      ],
+      "reactions": [],
+      "richContent": null,
+      "telegramUrl": "https://t.me/screenshot_of_the_day/2254",
+      "text": "22 числа — мужчина выкладывает концепт приложения \n26 числа — мальчик: «я сделал ваше приложение» \n\nИ ведь сделал. И в AppStore выложил. Без кастомных иконок подписок, скорее быструю болванку \n\nBTW \n\nМир перевернулся с ног на голову. \n\nЯ вырос в состоянии мира, где идеи без реализации ничего не стоили. Большая часть мастерства выпадала на этап (этапы) ведения идеи от искры и формулирования, до реализации\n\nСегодня этапы реализации практически ничего не стоят— наличие идеи обретает ценность. \n\nВ мире, где важна фантазия, умение придумывать, каким образом идеи будут обретать прочность, если выход во «внешний мир» мгновенно их девальвирует?",
+      "translations": {
+        "en": {
+          "text": "On the 22nd, a guy posts an app concept.\nOn the 26th, some kid goes, “I built your app.”\n\nAnd he did. Even put it on the App Store. No custom icons for the subscriptions. Just a rough version he threw together.\n\nBTW\n\nThe world’s turned upside down.\n\nI grew up in a world where ideas were worth nothing unless you made them happen. Most of the craft was in taking an idea from that first spark, figuring out exactly what you had in mind and seeing it through.\n\nThese days, building the thing costs next to nothing. Having the idea is starting to count for something.\n\nIn a world that prizes imagination, the ability to dream things up, how’s an idea supposed to take root if it loses its value the moment you put it out there?",
+          "entities": [
+            {
+              "type": "plain",
+              "text": "On the 22nd, a guy posts an app concept.\nOn the 26th, some kid goes, “I built your app.”\n\nAnd he did. Even put it on the ",
+              "href": null
+            },
+            {
+              "type": "text_link",
+              "text": "App Store",
+              "href": "https://apps.apple.com/us/app/openrenewals-subscriptions/id6756637210"
+            },
+            {
+              "type": "plain",
+              "text": ". No custom icons for the subscriptions. Just a rough version he threw together.\n\nBTW\n\nThe world’s turned upside down.\n\nI grew up in a world where ideas were worth nothing unless you made them happen. Most of the craft was in taking an idea from that first spark, figuring out exactly what you had in mind and seeing it through.\n\nThese days, building the thing costs next to nothing. Having the idea is starting to count for something.\n\nIn a world that prizes imagination, the ability to dream things up, how’s an idea supposed to take root if it loses its value the moment you put it out there?",
+              "href": null
+            }
+          ],
+          "status": "codex-draft",
+          "translatedAt": "2027-01-01T05:11:53.905Z",
+          "model": "codex"
+        }
+      }
+    },
     {
       "date": "2026-12-22T11:32:36Z",
       "dateUnixtime": 1797939156,
@@ -66846,5 +66993,5 @@
     }
   ],
   "missing": [],
-  "translationUpdatedAt": "2026-12-27T14:59:01.173Z"
+  "translationUpdatedAt": "2027-01-01T05:11:53.905Z"
 }

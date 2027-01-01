@@ -5,8 +5,17 @@
     <link>https://tomilov.com/en/screenshots/</link>
     <description>New Screenshot of the Day posts.</description>
     <language>en-US</language>
-    <lastBuildDate>Tue, 22 Dec 2026 11:32:36 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 20:03:00 GMT</lastBuildDate>
     <atom:link href="https://tomilov.com/en/screenshots/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>On the 22nd, a guy posts an app concept. On the 26th, some kid goes, “I built your app.” And he did. Even put it on the…</title>
+      <link>https://tomilov.com/en/screenshots/2254/</link>
+      <guid isPermaLink="true">https://tomilov.com/en/screenshots/2254/</guid>
+      <pubDate>Wed, 30 Dec 2026 20:03:00 GMT</pubDate>
+      <description>On the 22nd, a guy posts an app concept. On the 26th, some kid goes, “I built your app.” And he did. Even put it on the App Store. No custom icons for the…</description>
+      <category>Screenshot of the Day</category>
+      <media:content url="https://s3.twcstorage.ru/00df5bd5-137f-492a-8d95-c7ee2cc2d851/assets/telegram/live/2026/12/30/2254-photo-file_21588.jpg" medium="image" type="image/jpeg"/>
+    </item>
     <item>
       <title>The updated ChatGPT app for iOS breaks the rules of Liquid Glass and looks all the better for it. The tab bar is suppos…</title>
       <link>https://tomilov.com/en/screenshots/2252/</link>
@@ -421,14 +430,6 @@
       <link>https://tomilov.com/en/screenshots/2143/</link>
       <guid isPermaLink="true">https://tomilov.com/en/screenshots/2143/</guid>
       <pubDate>Wed, 09 Sep 2026 18:31:58 GMT</pubDate>
-      <description>A Screenshot of the Day post from September 9, 2026.</description>
-      <category>Screenshot of the Day</category>
-    </item>
-    <item>
-      <title>Post from September 9, 2026</title>
-      <link>https://tomilov.com/en/screenshots/2142/</link>
-      <guid isPermaLink="true">https://tomilov.com/en/screenshots/2142/</guid>
-      <pubDate>Wed, 09 Sep 2026 18:31:33 GMT</pubDate>
       <description>A Screenshot of the Day post from September 9, 2026.</description>
       <category>Screenshot of the Day</category>
     </item>

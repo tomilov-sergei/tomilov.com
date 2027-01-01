@@ -5,8 +5,17 @@
     <link>https://tomilov.com/</link>
     <description>Новые записи и фотографии на tomilov.com.</description>
     <language>ru-RU</language>
-    <lastBuildDate>Tue, 22 Dec 2026 11:32:36 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 20:03:00 GMT</lastBuildDate>
     <atom:link href="https://tomilov.com/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>22 числа — мужчина выкладывает концепт приложения 26 числа — мальчик: «я сделал ваше приложение» И ведь сделал. И в App…</title>
+      <link>https://tomilov.com/screenshots/2254/</link>
+      <guid isPermaLink="true">https://tomilov.com/screenshots/2254/</guid>
+      <pubDate>Wed, 30 Dec 2026 20:03:00 GMT</pubDate>
+      <description>22 числа — мужчина выкладывает концепт приложения 26 числа — мальчик: «я сделал ваше приложение» И ведь сделал. И в AppStore выложил. Без кастомных иконок…</description>
+      <category>Screenshot of the Day</category>
+      <media:content url="https://s3.twcstorage.ru/00df5bd5-137f-492a-8d95-c7ee2cc2d851/assets/telegram/live/2026/12/30/2254-photo-file_21588.jpg" medium="image" type="image/jpeg"/>
+    </item>
     <item>
       <title>Обновлённое приложение ChatGPT на iOS нарушает принципы Liquid Glass и ей это к лицу Тапбару полагается висеть поверх к…</title>
       <link>https://tomilov.com/screenshots/2252/</link>
@@ -427,14 +436,6 @@
       <description>Для отладки анимаций попросил Codex сделать мне инструмент встроенный в само приложение Вторую версию инструмента попросил сделать с детальным описанием ка…</description>
       <category>Screenshot of the Day</category>
       <media:content url="https://s3.twcstorage.ru/00df5bd5-137f-492a-8d95-c7ee2cc2d851/assets/telegram/live/2026/09/11/2147-photo-file_136.jpg" medium="image" type="image/jpeg"/>
-    </item>
-    <item>
-      <title>Сравнение завершено: 90 прогонов, включая 11 000 карточек. - Короткий GIF с кешем почти равен видео по CPU: 5,7% одного…</title>
-      <link>https://tomilov.com/screenshots/2146/</link>
-      <guid isPermaLink="true">https://tomilov.com/screenshots/2146/</guid>
-      <pubDate>Thu, 10 Sep 2026 17:38:09 GMT</pubDate>
-      <description>Сравнение завершено: 90 прогонов, включая 11 000 карточек. - Короткий GIF с кешем почти равен видео по CPU: 5,7% одного ядра. - Длинные анимации выигрывают…</description>
-      <category>Screenshot of the Day</category>
     </item>
   </channel>
 </rss>

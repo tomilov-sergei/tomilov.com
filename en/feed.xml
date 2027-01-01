@@ -5,8 +5,17 @@
     <link>https://tomilov.com/en/</link>
     <description>New posts and photographs on tomilov.com.</description>
     <language>en-US</language>
-    <lastBuildDate>Tue, 22 Dec 2026 11:32:36 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 20:03:00 GMT</lastBuildDate>
     <atom:link href="https://tomilov.com/en/feed.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>On the 22nd, a guy posts an app concept. On the 26th, some kid goes, “I built your app.” And he did. Even put it on the…</title>
+      <link>https://tomilov.com/en/screenshots/2254/</link>
+      <guid isPermaLink="true">https://tomilov.com/en/screenshots/2254/</guid>
+      <pubDate>Wed, 30 Dec 2026 20:03:00 GMT</pubDate>
+      <description>On the 22nd, a guy posts an app concept. On the 26th, some kid goes, “I built your app.” And he did. Even put it on the App Store. No custom icons for the…</description>
+      <category>Screenshot of the Day</category>
+      <media:content url="https://s3.twcstorage.ru/00df5bd5-137f-492a-8d95-c7ee2cc2d851/assets/telegram/live/2026/12/30/2254-photo-file_21588.jpg" medium="image" type="image/jpeg"/>
+    </item>
     <item>
       <title>The updated ChatGPT app for iOS breaks the rules of Liquid Glass and looks all the better for it. The tab bar is suppos…</title>
       <link>https://tomilov.com/en/screenshots/2252/</link>
@@ -427,14 +436,6 @@
       <description>To debug animations, I asked Codex to build a tool right into the app. For version two, I asked for a detailed description of every animation so I could ma…</description>
       <category>Screenshot of the Day</category>
       <media:content url="https://s3.twcstorage.ru/00df5bd5-137f-492a-8d95-c7ee2cc2d851/assets/telegram/live/2026/09/11/2147-photo-file_136.jpg" medium="image" type="image/jpeg"/>
-    </item>
-    <item>
-      <title>Comparison complete. 90 runs, including a test with 11,000 cards. - A short, cached GIF uses about as much CPU as video…</title>
-      <link>https://tomilov.com/en/screenshots/2146/</link>
-      <guid isPermaLink="true">https://tomilov.com/en/screenshots/2146/</guid>
-      <pubDate>Thu, 10 Sep 2026 17:38:09 GMT</pubDate>
-      <description>Comparison complete. 90 runs, including a test with 11,000 cards. - A short, cached GIF uses about as much CPU as video, at 5.7% of a single core. - For lo…</description>
-      <category>Screenshot of the Day</category>
     </item>
   </channel>
 </rss>
