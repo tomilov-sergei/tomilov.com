@@ -1,5 +1,6 @@
 """Regression checks for the two static Collector landing pages."""
 
+import hashlib
 import re
 import unittest
 from urllib.parse import urlsplit
@@ -28,6 +29,18 @@ class CollectorLandingTests(unittest.TestCase):
         for lang, route in ROUTES.items():
             html = (ROOT / (route.lstrip("/") + ".html")).read_text(encoding="utf-8")
             cls.pages[lang] = html, list(elements(Page(html).root))
+
+    def test_theme_inheritance_and_stylesheet_version(self):
+        css = (ROOT / "assets/css/collector.css").read_bytes()
+        # A forced scheme on a demo also overrides light-dark() on every child.
+        forced = re.compile(r"\bcolor-scheme\s*:\s*(?:only\s+)?(?:light|dark)\s*(?:!important\s*)?[;}]", re.I)
+        self.assertNotRegex(css.decode("utf-8"), forced)
+        revision = hashlib.sha256(css).hexdigest()[:12]
+        for lang, (html, nodes) in self.pages.items():
+            with self.subTest(lang=lang):
+                self.assertNotRegex(html, forced)
+                links = [n.attrs.get("href") for n in nodes if n.attrs.get("rel") == "stylesheet"]
+                self.assertIn(f"/assets/css/collector.css?v={revision}", links)
 
     def test_language_and_download_routes(self):
         for lang, (html, nodes) in self.pages.items():
